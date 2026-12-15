@@ -13,14 +13,14 @@ runs on your own computer, macOS or Windows, with nothing but Python.
 Paste this into Claude Code:
 
 ```text
-Set up loom for my coding agents on this machine. Clone https://github.com/arshtepe/loom into ~/.loom (on Windows
-%USERPROFILE%\.loom) unless it is already there. If memex already runs here (its hooks are in my Claude Code
-settings), read docs/MIGRATION.md from it; otherwise read docs/SETUP.md. Follow that file to the end on your own:
-ask me its questions in one message, then do every step and run every check yourself. Never print secrets, merge
-into my existing Claude Code config instead of replacing it, and ask me before installing any software.
+Set up loom and memex for my coding agents on this machine. Clone https://github.com/arshtepe/loom into ~/.loom
+(on Windows %USERPROFILE%\.loom) unless it is already there, then read docs/SETUP.md from it and follow it to the
+end on your own: ask me its questions in one message, then do every step and run every check yourself. Never print
+secrets, merge into my existing Claude Code config instead of replacing it, and ask me before installing any software.
 ```
 
-It clones this repo, asks you a few questions, and wires itself in.
+It asks you a few questions once, installs memex (the memory) with your answers, and wires loom in on top. On a
+computer where memex already runs, it moves it over instead (docs/MIGRATION.md).
 
 ## What you get
 
