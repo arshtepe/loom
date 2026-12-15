@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+# per-machine state: locks, presence, resources, jobs, cached memory tool list
+state/
+# this machine's settings: copies of config/*.example.json
+config/resources.json
+config/policy.json

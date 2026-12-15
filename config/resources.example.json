@@ -1,0 +1,17 @@
+{
+  "_comment": "Shared machine resources sessions acquire before saturating them (loom/resources.py). capacity = units available at once; 1 = exclusive. Undeclared names work as exclusive. Add entries here; no restart needed. \"commands\": regexes of shell commands that need the resource; the path guard stops such a command while another session holds it, unless it already runs through tools/resource.py run. Copy this file to resources.json (per machine, not tracked) to change it.",
+  "default_capacity": 1,
+  "resources": {
+    "gpu": {
+      "capacity": 1,
+      "about": "This machine's GPU: video generation or rendering, local model inference, anything that saturates it. Two jobs at once both crawl."
+    },
+    "lan-llm": {
+      "capacity": 1,
+      "about": "A model server on the LAN that live sessions also use; batch jobs (evals, benchmarks) hold it so live calls stay fast.",
+      "commands": [
+        "eval/run_eval\\.py"
+      ]
+    }
+  }
+}

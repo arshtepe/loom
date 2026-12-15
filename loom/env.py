@@ -1,0 +1,37 @@
+"""Where things are. Loom runs on the host (hooks and the per-session MCP server), Python 3.9+, standard
+library only. Its state is JSON files under STATE (one file lock each, see filestate.py); memory is the memex server,
+reached through the memex checkout's hooks/server_auth.py (token, domain header)."""
+from __future__ import annotations
+
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STATE = os.environ.get("LOOM_STATE_DIR") or os.path.join(ROOT, "state")
+CONFIG = os.path.join(ROOT, "config")
+MEMEX = os.environ.get("MEMEX_CORE") or os.path.expanduser("~/.memex/memex")
+MEMEX_HOOKS = os.path.join(MEMEX, "hooks")
+USER_NAME = os.environ.get("LOOM_USER_NAME") or "the user"     # how coordination messages name the person
+LOCAL_DEVICE = os.environ.get("LESSONS_DEVICE_NAME", "this-mac")
+
+
+def state_file(name: str) -> str:
+    os.makedirs(STATE, exist_ok=True)
+    return os.path.join(STATE, name)
+
+
+def config_file(name: str) -> str:
+    """config/<name>, this machine's own copy (not tracked), or the shipped config/<name without .json>.example.json."""
+    own = os.path.join(CONFIG, name)
+    return own if os.path.exists(own) else os.path.join(CONFIG, name.replace(".json", ".example.json"))
+
+
+def use_memex() -> bool:
+    """Put the memex checkout's shared helpers (pathkey, hooklog, server_auth, shell_writes) on sys.path. False when
+    there is no memex checkout: coordination still works, memory does not."""
+    if not os.path.isdir(MEMEX_HOOKS):
+        return False
+    for p in (MEMEX, MEMEX_HOOKS):
+        if p not in sys.path:
+            sys.path.append(p)
+    return True
