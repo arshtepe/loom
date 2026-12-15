@@ -14,10 +14,8 @@ from __future__ import annotations
 import os
 import time
 
-from loom import env, filestate
+from loom import env, filestate, pathkey
 
-env.use_memex()
-import pathkey  # noqa: E402  (memex: one idea of what a path is, shared with its server)
 
 STORE = os.environ.get("LESSONS_PRESENCE_FILE") or env.state_file("presence.json")
 STALE_S = float(os.environ.get("LESSONS_PRESENCE_STALE", str(30 * 60)))

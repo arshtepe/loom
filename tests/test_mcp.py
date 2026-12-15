@@ -30,7 +30,7 @@ class Server(unittest.TestCase):
         names = [t["name"] for t in out[2]["result"]["tools"]]
         self.assertIn("path_lock", names)
         self.assertIn("Status set: TSTMCP-0", out[3]["result"]["content"][0]["text"])
-        self.assertIn("unreachable", out[4]["error"]["message"])
+        self.assertRegex(out[4]["error"]["message"], "unreachable|no memex checkout")
 
     def test_unknown_arguments_are_dropped_not_fatal(self):
         out = talk({"jsonrpc": "2.0", "id": 1, "method": "tools/call",

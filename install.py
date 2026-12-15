@@ -218,7 +218,8 @@ def config_dirs(given: list) -> list:
         cmds = [h.get("command") for arr in hooks.values() for e in arr for h in e.get("hooks", [])]
         if any(is_memex(c, scripts) or is_ours(c) for c in cmds):
             out.append(d)
-    return out
+    # a machine with neither yet: the default config dir
+    return out or [os.path.expanduser("~/.claude")]
 
 
 def status(cfg: str) -> list:
@@ -246,12 +247,8 @@ def main() -> int:
     ap.add_argument("--user-name", default=os.environ.get("LOOM_USER_NAME") or "the user")
     a = ap.parse_args()
     if not os.path.isfile(os.path.join(env.MEMEX_HOOKS, "manifest.json")):
-        print(f"no memex at {env.MEMEX} (hooks/manifest.json); set MEMEX_CORE", file=sys.stderr)
-        return 1
+        print(f"no memex at {env.MEMEX}: coordination only, no memory (MEMEX_CORE points elsewhere)")
     dirs = config_dirs(a.config_dir)
-    if not dirs:
-        print("no Claude config dir with memex hooks found; pass --config-dir")
-        return 1
     for d in dirs:
         if a.check:
             print("\n".join(status(d)))

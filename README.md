@@ -1,53 +1,55 @@
-# loom
+<p align="center">
+  <img src="docs/images/banner.svg" alt="loom: one entry point that weaves your coding agents together" width="100%">
+</p>
 
-The entry point coding agents talk to. Claude Code (and, through adapters, OpenAI Codex and GitHub Copilot) runs one
-hook and one MCP server, both from here:
+One entry point for your AI coding agents. Claude Code, OpenAI Codex and GitHub Copilot all talk to loom, and loom
+makes sure several sessions on one computer work together instead of tripping over each other: two sessions never
+edit the same file at once, nobody switches a branch under someone else, and a long job on the GPU is not started
+twice. Paired with memex, a memory server for coding agents, it also brings each session the right memories. It
+runs on your own computer, macOS or Windows, with nothing but Python.
 
-- **Memory** comes from [memex](https://github.com/arshtepe/memex) (`~/.memex/memex`): `hook.py` runs the memory hooks
-  memex declares in its `hooks/manifest.json`, and `mcp_server.py` forwards every memory tool (`lessons_recall`,
-  `lesson_record`, ...) to the memex server.
-- **Coordination between sessions** is this repo's own, on local files (`state/`, one file lock each), with no server:
-  - sessions sharing a checkout: same-file edits, branch switches and `git add -A` over another session's work are
-    stopped (`path_lock`, `checkout_status`, `status_set`, `sessions_active`);
-  - shared machine resources such as the GPU or the LAN model box: first-come holds with a queue (`resource_acquire`,
-    `tools/resource.py run`);
-  - the background-jobs board: what other sessions run on this machine, shown when a session starts one;
-  - the session board at session start.
-- **Tools**: `tools/workspace.py` (a pool of checkouts in `~/.memex/workspaces`, used when its config exists),
-  `tools/prwatch.py` (watch PRs until every CI result and review comment is handled), `tools/session_copy.py`
-  (copy CLI sessions to another machine), `tools/jobs.py` (put a job no session started on the board).
+## Get started
 
-memex works alone too (its own hooks and HTTP MCP entry); installing this replaces them with the entries here.
-The MCP server keeps the name `lessons`, so tool names stay `mcp__lessons__*`.
+Paste this into Claude Code:
 
-## Layout
+```text
+Set up loom for my coding agents on this machine. Clone https://github.com/arshtepe/loom into ~/.loom (on Windows
+%USERPROFILE%\.loom) unless it is already there. If memex already runs here (its hooks are in my Claude Code
+settings), read docs/MIGRATION.md from it; otherwise read docs/SETUP.md. Follow that file to the end on your own:
+ask me its questions in one message, then do every step and run every check yourself. Never print secrets, merge
+into my existing Claude Code config instead of replacing it, and ask me before installing any software.
+```
 
-    hook.py               every hook event: python3 hook.py <Event>
-    mcp_server.py         the per-session stdio MCP server
-    install.py            wires hook.py and mcp_server.py into Claude Code (settings.json, .claude.json, CLAUDE.md)
-    instructions.md       the CLAUDE.md section install.py adds
-    loom/                 env, filestate (locked JSON files), locks, presence, resources, jobs, coordination, guards
-    adapters/             codex.py, copilot.py and their installers (Codex: ~/.codex, Copilot CLI / VS Code / JetBrains)
-    tools/                workspace.py, prwatch.py, resource.py, jobs.py, session_copy.py
-    config/               *.example.json: policy (per-branch repos), resources (capacities), workspaces; a machine's own
-                          copy without .example (not tracked) wins
-    docs/                 MIGRATION.md (from memex alone), codex.md, copilot.md
-    tests/                ./run_tests.sh
+It clones this repo, asks you a few questions, and wires itself in.
 
-Python 3.9+ and the standard library only (macOS system python runs the hooks). Needs the memex checkout for its shared
-helpers (`pathkey`, `shell_writes`, `redaction`, `server_auth`, `mcp_bridge`); `MEMEX_CORE` points elsewhere.
+## What you get
 
-## Install
+- Several sessions can work in one project at once. Same-file edits, branch switches and `git add -A` over someone
+  else's unfinished work are stopped with a plain message saying who is there and what to do instead.
+- Every session starts by seeing who else is working on this computer, where, and on what.
+- Shared machines stay usable: a job that needs the GPU or a model server waits its turn instead of breaking the
+  one already running.
+- A session starting a long background job hears what else is running first.
+- Pull requests are watched until every CI result and review comment is handled (`tools/prwatch.py`).
+- With memex: every session also starts with your standing rules, gets the memories that fit each prompt, and the
+  rules for a risky step (a push, a deploy) right before it.
 
-Moving an existing memex setup over: follow [docs/MIGRATION.md](docs/MIGRATION.md). On a new machine, after memex's
-docs/SETUP.md:
+## How it works
 
-    git clone git@github-private:arshtepe/loom.git ~/.loom
-    python3 ~/.loom/install.py --user-name <your name>
-    python3 ~/.loom/install.py --check
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
+  <img src="docs/images/how-it-works-light.svg" alt="Claude Code, Codex and Copilot call loom's hook and MCP server; loom asks memex for memory and keeps the coordination between sessions on this machine" width="100%">
+</picture>
 
-Codex and Copilot, when used: `python3 adapters/install_codex.py`, `python3 adapters/install_copilot.py`.
+Each agent runs one hook (`hook.py`) at every step and talks to one MCP server (`mcp_server.py`, started per session).
+Loom keeps who works where in small files on this computer, with a lock per file, so there is no server to run. When
+memex is installed, the same hook runs memex's memory hooks and the MCP server passes memory tools through, so the
+agent sees one set of tools. Layout and internals: [AGENTS.md](AGENTS.md).
 
-## Tests
+## Good to know
 
-    MEMEX_CORE=~/.memex/memex ./run_tests.sh
+Python 3.9 or newer, standard library only; macOS's built-in Python runs the hooks. Nothing leaves your computer:
+loom has no server and no network calls of its own (memory goes to your own memex server).
+
+Undo at any time with `python3 ~/.loom/install.py --remove`: it puts back what was there, and every file it changed
+also has a dated backup next to it.

@@ -10,10 +10,8 @@ from __future__ import annotations
 
 import os
 
-from loom import env, jobs, locks, presence, resources
+from loom import env, jobs, locks, pathkey, presence, resources
 
-env.use_memex()
-import pathkey  # noqa: E402
 
 WORKSPACES = os.path.join(env.ROOT, "tools", "workspace.py")
 WORKSPACES_CONFIG = os.path.expanduser("~/.memex/workspaces/config.json")

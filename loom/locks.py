@@ -30,11 +30,9 @@ import json
 import os
 import time
 
-from loom import env, filestate
+from loom import env, filestate, pathkey
 from loom.presence import same_session
 
-env.use_memex()
-import pathkey  # noqa: E402  (memex: one idea of what a path is, shared with its server)
 
 STORE = os.environ.get("LESSONS_LOCKS_FILE") or env.state_file("locks.json")
 ACTIVE_WINDOW = float(os.environ.get("LESSONS_ACTIVE_WINDOW", str(15 * 60)))   # "working here" = changed something

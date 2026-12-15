@@ -27,8 +27,8 @@ def config_file(name: str) -> str:
 
 
 def use_memex() -> bool:
-    """Put the memex checkout's shared helpers (pathkey, hooklog, server_auth, shell_writes) on sys.path. False when
-    there is no memex checkout: coordination still works, memory does not."""
+    """Put the memex checkout's hooks and tools on sys.path (memory: its MCP bridge, the account a session runs under).
+    False when there is no memex checkout: coordination works on its own, memory is simply not there."""
     if not os.path.isdir(MEMEX_HOOKS):
         return False
     for p in (MEMEX, MEMEX_HOOKS):

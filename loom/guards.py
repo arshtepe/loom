@@ -5,7 +5,7 @@
   lease the edited file; git commands that move HEAD or rewrite the tree need the whole checkout. Allowed work is
   leased for this session as a side effect, so a session that simply works in a folder is protected without ever
   calling path_lock. Conservative on purpose: Edit/Write/NotebookEdit, git subcommands and the common shell ways of
-  writing a file (memex hooks/shell_writes.py); a script that writes files on its own is not seen.
+  writing a file (shell_writes.py); a script that writes files on its own is not seen.
 - job_started / job_ended: every background Bash call is a job on the board until its completion notice.
 
 Each returns what to say; hook.py decides exit codes. Any error here allows the call: a guard that can wedge a session
@@ -17,12 +17,9 @@ import os
 import re
 import subprocess
 
-from loom import coordination, env, jobs, locks, resources
-
-env.use_memex()
-import pathkey  # noqa: E402
-from redaction import redact  # noqa: E402  (memex: no secrets from a command onto the board)
-from shell_writes import bash_targets, resolve  # noqa: E402  (memex: what a shell command changes)
+from loom import coordination, env, jobs, locks, pathkey, resources
+from loom.redaction import redact                 # no secrets from a command onto the board
+from loom.shell_writes import bash_targets, resolve
 
 _DEFAULT_SKIP = ["/dev/", "/tmp/", "/private/tmp/", "/private/var/", "/var/folders/", "C:/Windows/"]
 for _v in ("TEMP", "TMP", "TMPDIR"):                       # the OS temp dir, whatever it is called here

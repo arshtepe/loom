@@ -7,10 +7,8 @@ from __future__ import annotations
 import os
 import time
 
-from loom import env, filestate, presence
+from loom import env, filestate, pathkey, presence
 
-env.use_memex()
-import pathkey  # noqa: E402
 
 STORE = os.environ.get("LESSONS_JOBS_FILE") or env.state_file("jobs.json")
 JOB_MAX_S = float(os.environ.get("LESSONS_JOB_MAX_S", str(12 * 3600)))
