@@ -90,10 +90,14 @@ def read_json(path: str) -> dict:
 
 
 def write_json(path: str, doc: dict) -> None:
+    """Replace the file, keeping its permissions: ~/.claude.json is 600 and must stay that way."""
+    mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o600
     tmp = path + ".tmp"
-    with open(tmp, "w") as fh:
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    with os.fdopen(fd, "w") as fh:
         json.dump(doc, fh, indent=2)
         fh.write("\n")
+    os.chmod(tmp, mode)
     os.replace(tmp, path)
 
 

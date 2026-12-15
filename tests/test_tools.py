@@ -37,5 +37,19 @@ class ResourceCli(unittest.TestCase):
         self.assertIn("gpu: 0/1 in use", self.run_cli("status", "gpu").stdout)
 
 
+class InstallKeepsPermissions(unittest.TestCase):
+    def test_a_private_config_stays_private(self):
+        import json
+        import tempfile
+        sys.path.insert(0, LOOM)
+        import install
+        p = os.path.join(tempfile.mkdtemp(), ".claude.json")
+        with open(p, "w") as fh:
+            json.dump({}, fh)
+        os.chmod(p, 0o600)
+        install.write_json(p, {"mcpServers": {}})
+        self.assertEqual(os.stat(p).st_mode & 0o777, 0o600)
+
+
 if __name__ == "__main__":
     unittest.main()

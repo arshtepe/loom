@@ -129,10 +129,12 @@ def write_json(path: str, doc: dict, backed_up: list) -> None:
         with open(path) as src, open(backup, "w") as dst:
             dst.write(src.read())
         backed_up.append(path)
+    mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o600   # keep a 600 config 600
     tmp = path + ".tmp-memex"
-    with open(tmp, "w") as fh:
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), "w") as fh:
         json.dump(doc, fh, indent=2)
         fh.write("\n")
+    os.chmod(tmp, mode)
     os.replace(tmp, path)
 
 
