@@ -20,7 +20,7 @@ two in the same folder on different files. Only what actually interrupts another
 Claims made with path_lock are shared by default: they say "I'm working on services/llm: TICKET-12", count as
 activity (so they hold off branch switches), and block nobody's edits.
 
-Paths are per folder, never per project: the same repo in platform/1 and platform/2 never interact.
+Paths are per folder, never per project: two checkouts of the same repo never interact.
 History: the first version (2026-09-10 morning) leased directories exclusively and blocked a whole checkout for
 any branch op: sessions cooperate in one project rather than lock each other out.
 """

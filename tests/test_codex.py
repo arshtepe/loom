@@ -22,7 +22,7 @@ class Wrapper(unittest.TestCase):
         patch = "*** Begin Patch\n*** Update File: src/app.py\n@@\n-a\n+b\n*** Add File: docs/new.md\n+x\n*** End Patch\n"
         p = codex.adapt({"tool_name": "apply_patch", "tool_input": {"input": patch}, "cwd": "/r", "transcript_path": "/t"})
         self.assertEqual((p["tool_name"], p["tool_input"]["file_path"]), ("Edit", "/r/src/app.py"))
-        self.assertEqual(p["tool_input"]["patch_files"], ["src/app.py", "docs/new.md"])
+        self.assertEqual(p["tool_input"]["patch_files"], ["/r/src/app.py", "/r/docs/new.md"])
         self.assertNotIn("transcript_path", p, "Codex transcripts are not Claude Code's; the hooks must not parse them")
 
     def test_shell_calls_pass_unchanged(self):

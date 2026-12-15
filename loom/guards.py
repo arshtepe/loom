@@ -59,7 +59,9 @@ def skipped(path: str) -> bool:
 def lock_targets(tool: str, inp: dict, cwd: str) -> list:
     cwd = pathkey.canon(cwd)
     if tool in ("Edit", "Write", "MultiEdit"):
-        raw = [(resolve(inp.get("file_path") or "", cwd), "edit", tool)]
+        # a Codex or Copilot patch (adapters/) names every file it touches in patch_files: check them all
+        paths = [inp.get("file_path") or ""] + [p for p in inp.get("patch_files") or [] if isinstance(p, str)]
+        raw = [(resolve(p, cwd), "edit", tool) for p in dict.fromkeys(paths) if p]
     elif tool == "NotebookEdit":
         raw = [(resolve(inp.get("notebook_path") or "", cwd), "edit", tool)]
     elif tool == "Bash":

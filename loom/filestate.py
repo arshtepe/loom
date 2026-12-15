@@ -62,8 +62,8 @@ def load(path: str, default: dict) -> dict:
 def save(path: str, data: dict) -> None:
     tmp = f"{path}.{os.getpid()}.tmp"
     try:
-        with open(tmp, "w") as fh:
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as fh:
             json.dump(data, fh)
         os.replace(tmp, path)
     except OSError:
-        pass
+        pass                    # the board is information: a failed write never fails the caller's tool call

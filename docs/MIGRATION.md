@@ -22,7 +22,7 @@ Ground rules:
 | | Before | After |
 |---|---|---|
 | Memories, their ids, confidence, sync | memex | unchanged; one in-place rewrite of tool paths (step 4) |
-| Hooks in `<config>/settings.json` | one entry per memex script | one `loom/hook.py <Event>` per event; other tools' hooks (e.g. agentflow) untouched |
+| Hooks in `<config>/settings.json` | one entry per memex script | one `loom/hook.py <Event>` per event; other tools' hooks untouched |
 | MCP server `lessons` | HTTP to the memex gate on 8765 | stdio `loom/mcp_server.py`, same name, same tool names |
 | `path_lock`, `checkout_status`, `status_set`, `sessions_active`, `resource_*` | memex server, state in the Docker volume | loom, state in `~/.loom/state/` |
 | `tools/prwatch.py`, `workspace.py`, `resource.py`, `jobs.py`, `session_copy.py` | `~/.memex/memex/tools/` | `~/.loom/tools/` |
@@ -60,10 +60,11 @@ If B is "wait", stop here and say what you will need to start again.
 
 The resource and per-branch settings move from memex to loom; copy them out before memex is updated:
 
-    cp ~/.memex/memex/resources.json /tmp/memex-resources.json 2>/dev/null
-    cp ~/.memex/memex/policy.json /tmp/memex-policy.json 2>/dev/null
+    SAVE=$(mktemp -d)                                            # private to you (mode 700)
+    cp ~/.memex/memex/resources.json "$SAVE/" 2>/dev/null
+    cp ~/.memex/memex/policy.json "$SAVE/" 2>/dev/null
 
-Check: the copies exist when the originals did (`ls /tmp/memex-*.json`).
+Check: the copies exist when the originals did (`ls "$SAVE"`).
 
 ## 3. Get loom
 
@@ -72,8 +73,8 @@ Check: the copies exist when the originals did (`ls /tmp/memex-*.json`).
 Put the machine's own settings where loom reads them (not tracked; without them it uses the shipped
 `*.example.json`):
 
-    cp /tmp/memex-resources.json ~/.loom/config/resources.json
-    cp /tmp/memex-policy.json ~/.loom/config/policy.json
+    cp "$SAVE/resources.json" ~/.loom/config/resources.json
+    cp "$SAVE/policy.json" ~/.loom/config/policy.json
     python3 ~/.loom/tools/resource.py status          # lists this machine's resources
 
 Undo: `rm -rf ~/.loom`.
@@ -122,7 +123,7 @@ checkout <the commit noted in step 1>` if the old memex is needed too.
     cd ~/.memex/memex && tools/deploy.sh
 
 It runs the full test suite first (5 to 8 minutes; the Mac must stay awake) and replaces the server only if it passes.
-On Windows, follow the PC deploy in memex's docs (build without BuildKit over ssh).
+On Windows, follow memex's docs for deploying there.
 
 On its first start the new server rewrites, once, the active memories that name a moved tool
 (`~/.memex/memex/tools/prwatch.py` becomes `~/.loom/tools/prwatch.py`, and so on; migrations.py). Ids,
@@ -131,7 +132,7 @@ nothing. Check:
 
     docker logs "$(docker compose -f ~/.memex/memex/docker-compose.yml ps -q lessons)" 2>&1 | grep "migration tool-paths"
 
-It prints how many memories changed (10 on the first machine of 2026-12-15, 0 on a machine that got them by sync).
+It prints how many memories changed (0 on a machine that already got them from a synced peer).
 
 ## 7. Verify in a new session
 

@@ -176,7 +176,7 @@ def checkout_board(path: str, session: str | None = None) -> list[dict]:
     """Per checkout under `path`: who is working in it (recent changes, claims) plus `present`: sessions whose status
     line places them in it within the last 30 minutes. File activity lapses after 15 idle minutes, which is right for
     "may I switch this branch now" but too short for handing the checkout to a new session: on 2026-09-10 that listed
-    platform/1 as free twenty minutes after 7b489935 last worked there on its own branch."""
+    a checkout as free twenty minutes after another session last worked there on its own branch."""
     me = (session or "")[:12] or None
     rows = locks.status(path, me) or [{"root": locks.norm(path), "branch": None, "working": [], "switch_allowed_now": True,
                                        "switching": None}]

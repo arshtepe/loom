@@ -102,12 +102,14 @@ def set_toml(path: str, remove: bool) -> str:
     old = open(path).read() if os.path.exists(path) else None
     if new == old:
         return "current"
+    mode = os.stat(path).st_mode & 0o777 if old is not None else 0o600   # config.toml can hold other servers' keys
     if old is not None:
-        with open(f"{path}.bak-memex-{ic.time.strftime('%Y%m%d%H%M%S')}", "w") as fh:
-            fh.write(old)
+        ic.shutil.copy2(path, f"{path}.bak-memex-{ic.time.strftime('%Y%m%d%H%M%S')}")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as fh:
+    with os.fdopen(os.open(path + ".tmp-memex", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), "w") as fh:
         fh.write(new)
+    os.chmod(path + ".tmp-memex", mode)
+    os.replace(path + ".tmp-memex", path)
     return "removed" if remove else "written"
 
 

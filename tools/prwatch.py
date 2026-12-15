@@ -5,17 +5,17 @@ Sessions used to write this loop themselves. On 2026-10-30 one wrote seven copie
 `loop.sh | grep -m1 .`, and lost 14 review threads: grep left, the loop did not, so the background task never ended
 and never woke the session, while the loop kept writing each new id to its seen file and dying on the print. Hence:
 
-    python3 ~/.memex/addons/prwatch/prwatch.py watch 2231 2233          # waits, prints what is unhandled, exits. Run it in the background
-    python3 ~/.memex/addons/prwatch/prwatch.py check 2231 2233          # the same list right now, never waits
-    python3 ~/.memex/addons/prwatch/prwatch.py ack --last               # I handled everything in the last report
-    python3 ~/.memex/addons/prwatch/prwatch.py ack 2231 T4423374031     # I handled these, leave the rest open
+    python3 ~/.loom/tools/prwatch.py watch 101 102          # waits, prints what is unhandled, exits. Run it in the background
+    python3 ~/.loom/tools/prwatch.py check 101 102          # the same list right now, never waits
+    python3 ~/.loom/tools/prwatch.py ack --last               # I handled everything in the last report
+    python3 ~/.loom/tools/prwatch.py ack 101 T1234567890     # I handled these, leave the rest open
 
 Everything is reported unless the caller turns it off, because a session cannot act on what it never heard about:
 comments and reviews from anyone including bots and my own login, thread replies and resolves, pushes, checks failing
 and all passing, title, description, base, draft, labels, reviewers, assignees, review decision, merge conflicts and the
 merge queue. Lines that want a reply say NEEDS ANSWER. To narrow it, repeat --skip with one of threads, comments,
 reviews, pushes, checks (failed and passed), passing (only "all checks passed"), meta, mine, bots; --ignore <login> and
---ignore-check <name> drop one author or one check. Example: watch 2231 --skip bots --skip mine.
+--ignore-check <name> drop one author or one check. Example: watch 101 --skip bots --skip mine.
 
 Rules it keeps:
 - It ends by exiting. Run it as it is, with nothing after a pipe: the exit is what wakes the session.
@@ -80,7 +80,7 @@ def gh(args: list[str]) -> str:
 
 
 def login(a: dict | None) -> str:
-    """REST says devin-ai-integration[bot], GraphQL says devin-ai-integration."""
+    """REST says review-bot[bot], GraphQL says review-bot."""
     return ((a or {}).get("login") or "").replace("[bot]", "")
 
 
@@ -108,9 +108,15 @@ def fetch(repo: str, number: int) -> dict:
     return pr
 
 
+def oneline(text: str | None) -> str:
+    """Anyone who can comment on, label, retitle or run a check on a watched PR writes text that lands in an agent's
+    context: keep every piece of it on one line, so it cannot pass for a line of this report."""
+    return " ".join(re.sub(r"[\x01-\x1f\x7f]+", " ", str(text or "")).split())   # \0 marks OLD, kept
+
+
 def event(cat: str, key: str, stamp: str, text: str, url: str = "", actor: dict | None = None, **extra) -> dict:
-    return {"cat": cat, "key": key, "stamp": stamp, "text": text, "url": url or "", "who": login(actor), "bot": is_bot(actor),
-            **extra}
+    return {"cat": cat, "key": key, "stamp": stamp, "text": oneline(text), "url": oneline(url), "who": oneline(login(actor)),
+            "bot": is_bot(actor), **extra}
 
 
 def byline(a: dict | None, me: str) -> str:
@@ -164,7 +170,7 @@ def check_events(pr: dict, ignore_checks: set) -> list[dict]:
         if (c.get("conclusion") or c.get("state")) in FAILED_CHECK and name not in ignore_checks:
             url = c.get("detailsUrl") or c.get("targetUrl") or ""
             # Keyed by the run's own URL too: a rerun of the same check on the same commit is a new job, and
-            # its failure must not pass as one already seen (2026-12-01, PR 3045's console rerun went unreported).
+            # its failure must not pass as one already seen (a rerun once went unreported this way).
             out.append(event("checks", f"X{sha[:12]}:{name}:{url.rsplit('/', 1)[-1]}", sha, f"check failed: {name}", url))
     if rollup.get("state") == "SUCCESS":
         out.append(event("passing", f"S{sha[:12]}", sha, f"all checks passed on {sha[:12]}"))
@@ -190,7 +196,7 @@ def meta_events(pr: dict, me: str) -> list[dict]:
               "review decision": pr.get("reviewDecision"), "labels": names(pr, "labels", lambda n: n.get("name")),
               "assignees": names(pr, "assignees", login), "requested reviewers": names(pr, "reviewRequests", reviewer)}
     for field, value in values.items():
-        value = str(value or "")
+        value = oneline(value)
         out.append(event("meta", f"M:{field}", value, f"{field} changed from {OLD} to {value or 'none'}", url, seed=value))
     body = pr.get("body") or ""
     digest = hashlib.sha1(body.encode()).hexdigest()[:12]

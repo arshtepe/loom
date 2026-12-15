@@ -15,6 +15,7 @@ import os
 import time
 
 from loom import env, filestate, pathkey
+from loom.redaction import redact
 
 
 STORE = os.environ.get("LESSONS_PRESENCE_FILE") or env.state_file("presence.json")
@@ -57,12 +58,12 @@ def update(session: str, *, status: str | None = None, ask: str | None = None, r
         e = _s.setdefault(_find(session) or session, {"session": session, "first_seen": now})
         e["updated"] = now
         if status:
-            e["status"], e["status_at"] = " ".join(status.split())[:200], now
+            e["status"], e["status_at"] = redact(" ".join(status.split()))[:200], now
         if ask:
-            e["ask"], e["ask_at"] = " ".join(ask.split())[:160], now
+            e["ask"], e["ask_at"] = redact(" ".join(ask.split()))[:160], now
         for k, v in (("root", root), ("branch", branch), ("cwd", cwd), ("account", account), ("device", device)):
             if v:
-                e[k] = v
+                e[k] = " ".join(str(v).split())[:300]          # one line: it is shown to other sessions
         _save()
         return dict(e)
 

@@ -16,7 +16,12 @@ LOCAL_DEVICE = os.environ.get("LESSONS_DEVICE_NAME", "this-mac")
 
 
 def state_file(name: str) -> str:
-    os.makedirs(STATE, exist_ok=True)
+    """A file in STATE. The folder is this user's only (0700): it holds other sessions' prompts and commands."""
+    os.makedirs(STATE, mode=0o700, exist_ok=True)
+    try:
+        os.chmod(STATE, 0o700)
+    except OSError:
+        pass
     return os.path.join(STATE, name)
 
 

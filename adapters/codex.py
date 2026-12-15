@@ -30,7 +30,7 @@ import hook  # noqa: E402
 
 EVENTS = {"session_start.py": "SessionStart", "user_prompt.py": "UserPromptSubmit", "path_guard.py": "PreToolUse",
           "session_end.py": "SessionEnd"}
-PATCH_FILE = re.compile(r"^\*\*\* (?:Update|Add|Delete) File: (.+?)\s*$", re.M)
+PATCH_FILE = re.compile(r"^\*\*\* (?:Update File|Add File|Delete File|Move to): (.+?)\s*$", re.M)
 
 
 def adapt(payload: dict) -> dict:
@@ -42,7 +42,9 @@ def adapt(payload: dict) -> dict:
         files = PATCH_FILE.findall(str(patch))
         p["tool_name"] = "Edit"
         cwd = p.get("cwd") or os.getcwd()
-        p["tool_input"] = {"file_path": os.path.join(cwd, files[0]) if files else "", "patch_files": files}
+        # every file the patch touches (moves included): the guard checks each, not only the first
+        p["tool_input"] = {"file_path": os.path.join(cwd, files[0]) if files else "",
+                           "patch_files": [os.path.join(cwd, f) for f in files]}
     return p
 
 

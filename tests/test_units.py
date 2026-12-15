@@ -1,6 +1,7 @@
 """The stores: the lock table, shared resources, the background-jobs board, the session board."""
 from __future__ import annotations
 
+import os
 import time
 import unittest
 from unittest import mock
@@ -157,9 +158,9 @@ class Resources(unittest.TestCase):
 
 class Presence(unittest.TestCase):
     def test_update_describe_end(self):
-        presence.update("TSTUNIT-P001", ask="fix the build", root="/p/platform/1/platform", branch="feat/x", account="me@x.com")
+        presence.update("TSTUNIT-P001", ask="fix the build", root="/p/webapp/1/webapp", branch="feat/x", account="me@x.com")
         line = presence.describe(presence.get("TSTUNIT-P001"))
-        for part in ("TSTUNIT-", "[me@x.com]", "1/platform@feat/x", "asked: fix the build"):
+        for part in ("TSTUNIT-", "[me@x.com]", "1/webapp@feat/x", "asked: fix the build"):
             self.assertIn(part, line)
         self.assertTrue(presence.end("TSTUNIT-P001"))
         self.assertIsNone(presence.get("TSTUNIT-P001"))
@@ -169,6 +170,16 @@ class Presence(unittest.TestCase):
         presence.update("TSTUNIT-P002", status="rendering the intro video")
         self.assertIn("rendering the intro video", presence.describe(presence.get("TSTUNIT-P002")))
 
+
+
+class PrivateState(unittest.TestCase):
+    def test_what_other_sessions_see_has_no_secrets_and_the_files_are_private(self):
+        e = presence.update("TSTUNIT-SEC1", ask="deploy with API_KEY=abc123secret now", status="token: sk-abcdefghijklmnopqrstu")
+        self.assertNotIn("abc123secret", e["ask"])
+        self.assertNotIn("sk-abcdefghijklmnopqrstu", e["status"])
+        self.assertEqual(os.stat(presence.STORE).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(os.path.dirname(presence.STORE)).st_mode & 0o777, 0o700)
+        presence.end("TSTUNIT-SEC1")
 
 if __name__ == "__main__":
     unittest.main()

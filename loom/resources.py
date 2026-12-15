@@ -2,7 +2,7 @@
 
 Path claims (locks.py) say "I'm working in this folder". Some things sessions compete for are not folders: two
 sessions rendering video on the same GPU both crawl, and a batch job on the LAN LLM box changes what the live
-memory selector picks (finding 1ec6401b). A resource has a capacity in units; a hold takes some of them.
+memory selector picks. A resource has a capacity in units; a hold takes some of them.
 
   capacity 1                 exclusive: one holder at a time (gpu)
   capacity N                 limited: holders share N units, each taking `units` (a pool of simulators)

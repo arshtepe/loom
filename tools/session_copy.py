@@ -33,6 +33,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -195,7 +196,12 @@ def session_files(transcript: str) -> list[str]:
     return files
 
 
+SAFE_ID = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
 def push(host: str, dry: bool, all_: bool, force: bool) -> int:
+    if not host or host.startswith("-") or any(c.isspace() for c in host):
+        sys.exit(f"refusing: {host!r} is not an ssh destination")
     state_file = os.path.join(STATE_DIR, "session-copy-" + re.sub(r"[^A-Za-z0-9.-]", "_", host) + ".json")
     try:
         last = json.load(open(state_file)).get("last_push", 0)
@@ -206,6 +212,8 @@ def push(host: str, dry: bool, all_: bool, force: bool) -> int:
     todo = candidates(since)
     first = ssh_python(host, PROBE % (json.dumps([]), APP_SESSIONS))
     mine = local_cli_account()
+    if not all(SAFE_ID.match(str(first.get(k) or "")) for k in ("account", "org")):
+        sys.exit("refusing: the app's account or org id on the other machine is not a plain id")
     if mine != first["account"] and not force:
         sys.exit(f"refusing: the CLI account here ({str(mine)[:8]}) is not the account the app on {host} is signed in "
                  f"to ({str(first['account'])[:8]}); --force copies anyway")
@@ -271,11 +279,12 @@ def push(host: str, dry: bool, all_: bool, force: bool) -> int:
             if r.returncode or tar.returncode:
                 sys.exit(f"copy failed: {r.stderr.strip()[-400:]}")
         for d in sorted(cwds):
-            subprocess.run(SSH + [host, "mkdir", "-p", d], check=True)
+            subprocess.run(SSH + [host, "mkdir -p -- " + shlex.quote(d)], check=True)
         bad = 0
         for src, dst in scratch:
-            subprocess.run(SSH + [host, "mkdir", "-p", dst], check=True)
-            r = subprocess.run(["rsync", "-a", "--update", src + "/", f"{host}:{dst}/"], capture_output=True, text=True)
+            subprocess.run(SSH + [host, "mkdir -p -- " + shlex.quote(dst)], check=True)
+            r = subprocess.run(["rsync", "-a", "--update", "--protect-args", src + "/", f"{host}:{dst}/"],
+                               capture_output=True, text=True)
             if r.returncode:
                 bad += 1
                 print(f"scratchpad failed: {src}: {r.stderr.strip()[-200:]}")

@@ -60,6 +60,13 @@ def normalize(payload: dict) -> dict:
                 break
     p["tool_input"] = args
     tool = str(p.get("tool_name") or "")
+    if tool.lower() == "apply_patch":         # every file a patch touches, as the Codex adapter does
+        import codex
+        body = args.get("input") or args.get("patch") or ""
+        files = codex.PATCH_FILE.findall(str(body))
+        cwd = str(p.get("cwd") or os.getcwd())
+        args["patch_files"] = [os.path.join(cwd, f) for f in files]
+        args.setdefault("file_path", args["patch_files"][0] if files else "")
     p["tool_name"] = TOOLS.get(tool, TOOLS.get(tool.lower(), tool))
     p["session_id"] = str(p.get("session_id") or "")
     p.setdefault("cwd", os.getcwd())

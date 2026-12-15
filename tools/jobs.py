@@ -5,7 +5,7 @@ Claude sessions' background commands are recorded by the hooks. A Windows schedu
 job never passes through a hook, so it would be invisible to the sessions deciding whether the machine is free.
 Wrap it:
 
-    python ~/.loom/tools/jobs.py run --what "auto_pipeline: nightly reels" -- cmd /c auto_pipeline.cmd
+    python ~/.loom/tools/jobs.py run --what "nightly render" -- cmd /c render.cmd
 
 The job is listed while the command runs and removed when it exits (also on failure or Ctrl-C). The command runs
 even when the board cannot be written: it is information, never a gate. Exit code: the command's own.
@@ -21,6 +21,7 @@ import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from loom import jobs  # noqa: E402
+from loom.redaction import redact  # noqa: E402
 
 
 def board(fn, *args) -> None:
@@ -41,9 +42,10 @@ def main() -> int:
     cmd = a.cmd[1:] if a.cmd[:1] == ["--"] else a.cmd
     if not cmd:
         ap.error("give the command after --")
-    sess = a.session or f"task:{socket.gethostname()}"[:12]
+    # one id per run: jobs that share an 8-character id prefix count as one session (and end together)
+    sess = a.session or f"task-{uuid.uuid4().hex[:8]}"
     jid = f"ext-{uuid.uuid4().hex[:12]}"
-    board(jobs.start, sess, jid, a.what, os.getcwd())
+    board(jobs.start, sess, jid, redact(f"{a.what} (on {socket.gethostname()})"), os.getcwd())
     try:
         return subprocess.call(cmd)
     except KeyboardInterrupt:

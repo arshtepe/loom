@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import sys
 import time
 
@@ -126,8 +127,7 @@ def write_json(path: str, doc: dict, backed_up: list) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if os.path.exists(path) and path not in backed_up:
         backup = f"{path}.bak-memex-{time.strftime('%Y%m%d%H%M%S')}"
-        with open(path) as src, open(backup, "w") as dst:
-            dst.write(src.read())
+        shutil.copy2(path, backup)                # keeps the original's permissions (a 600 config stays 600)
         backed_up.append(path)
     mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o600   # keep a 600 config 600
     tmp = path + ".tmp-memex"

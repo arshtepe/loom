@@ -51,5 +51,23 @@ class ResourceWait(unittest.TestCase):
         resources.release("TSTG-A001")
 
 
+
+class PatchFiles(unittest.TestCase):
+    def test_every_file_of_a_patch_is_checked(self):
+        import os
+        import shutil
+        import subprocess
+        from loom import locks
+        filestate.save(locks.STORE, {})
+        repo = tempfile.mkdtemp(prefix="loom-patch-", dir=os.path.expanduser("~"))
+        try:
+            subprocess.run(["git", "init", "-q", repo], check=True)
+            a, b = os.path.join(repo, "a.py"), os.path.join(repo, "b.py")
+            self.assertEqual(guards.lock_check("TSTG-PA01", "Edit", {"file_path": b}, repo), "")
+            msg = guards.lock_check("TSTG-PB02", "Edit", {"file_path": a, "patch_files": [a, b]}, repo)
+            self.assertIn("BLOCKED", msg, "the second file of the patch is another session's")
+        finally:
+            shutil.rmtree(repo, ignore_errors=True)
+
 if __name__ == "__main__":
     unittest.main()
