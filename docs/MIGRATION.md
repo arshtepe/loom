@@ -5,7 +5,7 @@ hooks and MCP entry, and its server also does session coordination, shared resou
 the agents talk to loom (`~/.loom`), memex is memory only, and the stored memories stay as they are except for the
 paths of the tools that moved.
 
-Read this whole file first, ask the questions in section 1, then do sections 2 to 8 in order. Every step ends with a
+Read this whole file first, ask the questions in section 1, then do sections 2 to 9 in order. Every step ends with a
 check you must actually run, and says how to undo it. Stop and tell the user when a check fails; do not work around it.
 
 Ground rules:
@@ -21,7 +21,7 @@ Ground rules:
 
 | | Before | After |
 |---|---|---|
-| Memories, their ids, confidence, sync | memex | unchanged; one in-place rewrite of tool paths (step 4) |
+| Memories, their ids, confidence, sync | memex | unchanged; one in-place rewrite of tool paths (step 6) |
 | Hooks in `<config>/settings.json` | one entry per memex script | one `loom/hook.py <Event>` per event; other tools' hooks untouched |
 | MCP server `lessons` | HTTP to the memex gate on 8765 | stdio `loom/mcp_server.py`, same name, same tool names |
 | `path_lock`, `checkout_status`, `status_set`, `sessions_active`, `resource_*` | memex server, state in the Docker volume | loom, state in `~/.loom/state/` |
@@ -32,7 +32,7 @@ Ground rules:
 | Google Antigravity | not connected | optional: a plugin in `~/.gemini/config/plugins/loom` ([antigravity.md](antigravity.md)) |
 | Instruction-like sentences in prompts ("don't push yet") | saved as short notes that any session in the project could be shown | not saved any more; `config/hooks.json` `constraint_capture` and `MEMEX_CONSTRAINT_CAPTURE` do nothing |
 | Handoff notes written at compaction and session end | shown to every session in the project | shown only to the session that wrote them; notes saved on purpose still reach everyone |
-| Embedding model and `.env` | | unchanged; switching to EmbeddingGemma 2 is optional and separate (memex `docs/embeddings.md`) |
+| Embedding model (what memory search runs on) | `nomic-embed-text` on Ollama 0.33.3 | EmbeddingGemma 2 on a newer Ollama (step 7); the old vectors stay as the way back |
 | Coordination between machines over the LAN (a device using another machine's server) | supported | dropped: each machine coordinates its own sessions |
 
 ## 1. Look, then ask the user
@@ -57,6 +57,8 @@ Then ask only these, in plain words, in one short message, and wait:
 > B. <N> other sessions are working right now. Switch now (they keep working; they get the new tools when they
 >    restart), or wait until they are done? [switch now]
 > C. I found <Codex / Copilot / Antigravity / none of the others>. Connect them to loom too? [yes]
+> D. Switch memory search to the newer embedding model, EmbeddingGemma 2? A download of the model (about 300 MB) and
+>    a newer Ollama image, and a few minutes to convert your memories; the old copy is kept. [yes]
 
 If B is "wait", stop here and say what you will need to start again.
 
@@ -141,7 +143,44 @@ nothing. Check:
 
 It prints how many memories changed (0 on a machine that already got them from a synced peer).
 
-## 7. Verify in a new session
+## 7. Switch to the new embedding model (answer D)
+
+Skip this when D is "no", or when `docker exec "$(docker compose ps -q lessons)" printenv EMBED_MODEL` already prints
+`embeddinggemma-2:270m`. It needs the memex from step 6. Sync sends memory text, never vectors, so paired machines can
+switch at different times. What to expect: search quality about the same as before, slightly better on raw prompts
+(numbers in memex `docs/embeddings.md`). While the memories are converted, prompts can be slower.
+
+Run everything from `~/.memex/memex`, on Windows in Git Bash. Add lines to `.env` without printing the file: it holds
+secrets.
+
+1. Newer Ollama, still serving the old model:
+
+       grep -q '^OLLAMA_TAG=' .env || printf '\nOLLAMA_TAG=0.40.22\n' >> .env
+       docker compose up -d ollama
+       docker exec "$(docker compose ps -q ollama)" ollama pull embeddinggemma-2:270m
+
+   Check: `docker exec "$(docker compose ps -q ollama)" ollama list` shows both models.
+2. Convert the memories into a new collection; the old one is only read:
+
+       docker exec -i "$(docker compose ps -q lessons)" python - --target lessons_eg2 \
+         --model embeddinggemma-2:270m < tools/reembed.py
+
+   Check: the last line is JSON with `source` equal to `target`. If it was interrupted, run it again with `--catch-up`.
+3. Point the server at it:
+
+       grep -q '^EMBED_MODEL=' .env || printf 'EMBED_MODEL=embeddinggemma-2:270m\nLESSONS_COLLECTION=lessons_eg2\n' >> .env
+       docker compose up -d ollama lessons
+
+   Check: `docker exec "$(docker compose ps -q lessons)" printenv EMBED_MODEL LESSONS_COLLECTION` prints both new
+   values, and `curl -s -m 3 localhost:8765/health` answers.
+4. Copy what was saved during the switch: the command of 2 again, with `--catch-up` added.
+
+   Check: a `lessons_recall` about something the user worked on recently returns memories.
+
+Undo: take `EMBED_MODEL` and `LESSONS_COLLECTION` out of `.env`, then `docker compose up -d ollama lessons`. Memories saved
+since the switch are only in the new collection: memex `docs/embeddings.md`, "Rolling back", copies them back.
+
+## 8. Verify in a new session
 
 Start a new Claude Code session (the MCP change needs one) and check, citing what you see:
 
@@ -152,7 +191,7 @@ Start a new Claude Code session (the MCP change needs one) and check, citing wha
 4. `python3 ~/.loom/tools/resource.py status` lists the resources from `config/resources.json`.
 5. `MEMEX_CORE=~/.memex/memex ~/.loom/run_tests.sh` ends with `ALL PASSED`.
 
-## 8. Update what still names the old paths
+## 9. Update what still names the old paths
 
 - `~/.claude*/CLAUDE.md`: install.py replaced the "Other sessions" section; search the rest for
   `.memex/memex/tools/(prwatch|workspace|resource|jobs|session_copy)` and change it to `.loom/tools/`.
@@ -164,5 +203,5 @@ Start a new Claude Code session (the MCP change needs one) and check, citing wha
 ## Report to the user
 
 Tell the user, in a few lines: which config dirs and clients were switched, the `--check` output, how many memories
-the migration changed, the tests that passed, anything left for them (Codex hook trust, scripts that still name an old
+the migration changed, which embedding model it runs on now, the tests that passed, anything left for them (Codex hook trust, scripts that still name an old
 path), and the undo command.
