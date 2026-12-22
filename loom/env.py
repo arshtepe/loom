@@ -17,8 +17,8 @@ LOCAL_DEVICE = os.environ.get("LESSONS_DEVICE_NAME", "this-mac")
 
 def utf8_stdio() -> None:
     """Read and write UTF-8 on stdin, stdout and stderr; every script calls this first. Windows opens them in the
-    machine's code page: on 2026-12-22 a prompt with an accent reached memory garbled there, and one with a curly
-    quote or Cyrillic failed to decode, which the hook took for a bad payload and answered with nothing."""
+    machine's code page: until 2026-12-22 a prompt with an accent reached memory garbled there, and one with a curly
+    quote or Cyrillic carried broken characters that the memory server refused, so it got no memories."""
     for s in (sys.stdin, sys.stdout, sys.stderr):
         try:
             s.reconfigure(encoding="utf-8", errors="replace")
