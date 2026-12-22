@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="296" viewBox="0 0 1200 296" role="img" aria-label="loom: memory and teamwork for coding agents, whether you run one or many">
+<defs>
+<linearGradient id="t" gradientUnits="userSpaceOnUse" x1="-266.0" y1="0" x2="734.0" y2="0"><stop offset="0" stop-color="#f0a83a" stop-opacity="0"/><stop offset="0.17" stop-color="#f0a83a" stop-opacity="1"/><stop offset="0.5" stop-color="#2bb8a0" stop-opacity="1"/><stop offset="0.83" stop-color="#8b6cff" stop-opacity="1"/><stop offset="1" stop-color="#8b6cff" stop-opacity="0"/></linearGradient>
+<mask id="under" maskUnits="userSpaceOnUse" x="-266.0" y="-170" width="1000.0" height="200"><rect x="-266.0" y="-170" width="1000.0" height="200" fill="#fff"/><path d="M28 -80C32 -40 50 0 94 0" fill="none" stroke="#000" stroke-width="25"/></mask>
+</defs>
+<g transform="translate(319.2 200) scale(1.2)">
+<g mask="url(#under)"><path d="M-266.0 0H2C46 0 68 -58 68 -106C68 -134 58 -141 48 -141" fill="none" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" stroke="url(#t)"/></g>
+<path d="M48.5 -141C38 -141 28 -134 28 -106C28 -58 50 0 94 0H148A42 42 0 1 0 147.9 0H258A42 42 0 1 0 257.9 0H310C330 0 336 -12 336 -28V-58A26 26 0 0 1 388 -58V-4V-58A26 26 0 0 1 440 -58V-26C440 -8 448 0 464 0H734.0" fill="none" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" stroke="url(#t)"/>
+</g>
+<text x="600" y="262" text-anchor="middle" font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="22" letter-spacing="0.3" fill="#57606a">memory and teamwork for coding agents, whether you run one or many</text>
+</svg>

@@ -1,12 +1,22 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="loom: one entry point that weaves your coding agents together" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.svg">
+    <img src="docs/images/banner-light.svg" alt="loom: memory and teamwork for coding agents, whether you run one or many" width="100%">
+  </picture>
 </p>
 
-One entry point for your AI coding agents. Claude Code, OpenAI Codex, GitHub Copilot and Google Antigravity all talk
-to loom, and loom makes sure several sessions on one computer work together instead of tripping over each other: two
-sessions never edit the same file at once, nobody switches a branch under someone else, and a long job on the GPU is
-not started twice. Paired with memex, a memory server for coding agents, it also brings each session the right memories. It
-runs on your own computer, macOS or Windows, with nothing but Python.
+Loom gives your AI coding agent a memory and a safety net, and keeps several agents from getting in each other's way.
+You do not need several: it helps from the first one.
+
+**With one agent**, each session starts with your rules, each prompt brings the memories that fit it, and your rules for
+a push or a deploy show up right before it happens. Lessons from your corrections carry over to later sessions.
+
+**With more**, whether that is two Claude Code windows or a mix of Claude Code, OpenAI Codex, GitHub Copilot and Google
+Antigravity, they share that memory and work side by side: no two sessions edit the same file at once, nobody switches a
+branch under someone else, and a long job on the GPU is not started twice.
+
+It all runs on your own computer, macOS or Windows. Loom itself needs only Python; the memory comes from
+[memex](https://github.com/arshtepe/memex), which setup installs with it.
 
 ## Get started
 
@@ -24,15 +34,20 @@ computer where memex already runs, it moves it over instead (docs/MIGRATION.md).
 
 ## What you get
 
-- Several sessions can work in one project at once. Same-file edits, branch switches and `git add -A` over someone
-  else's unfinished work are stopped with a plain message saying who is there and what to do instead.
-- Every session starts by seeing who else is working on this computer, where, and on what.
-- Shared machines stay usable: a job that needs the GPU or a model server waits its turn instead of breaking the
-  one already running.
-- A session starting a long background job hears what else is running first.
+Even with one agent (the memory parts come from memex):
+
+- Every session starts with your standing rules, and every prompt brings the memories that fit it.
+- Your rules for a risky step, such as a push or a deploy, arrive right before it.
+- Lessons from your corrections carry over to later sessions, also when you switch to another agent.
 - Pull requests are watched until every CI result and review comment is handled (`tools/prwatch.py`).
-- With memex: every session also starts with your standing rules, gets the memories that fit each prompt, and the
-  rules for a risky step (a push, a deploy) right before it.
+
+When more than one session is open:
+
+- They can work in one project at once. Same-file edits, branch switches and `git add -A` over someone else's
+  unfinished work are stopped with a plain message saying who is there and what to do instead.
+- Every session starts by seeing who else is working on this computer, where, and on what.
+- A job that needs the GPU or a model server waits its turn instead of breaking the one already running.
+- A session starting a long background job hears what else is running first.
 
 ## How it works
 
