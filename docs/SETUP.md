@@ -80,8 +80,10 @@ Connect the other agents that are installed here, without asking (say so in the 
 
     python3 ~/.loom/adapters/install_codex.py && python3 ~/.loom/adapters/install_codex.py --check      # ~/.codex exists
     python3 ~/.loom/adapters/install_copilot.py && python3 ~/.loom/adapters/install_copilot.py --check  # Copilot is set up
+    python3 ~/.loom/adapters/install_antigravity.py && python3 ~/.loom/adapters/install_antigravity.py --check  # ~/.gemini/config exists
 
-Codex asks once to trust the new hooks (Settings > Hooks, or /hooks): tell the user.
+Codex asks once to trust the new hooks (Settings > Hooks, or /hooks): tell the user. Antigravity loads the plugin
+in its next new conversation.
 
 ## 5. Verify
 

@@ -29,6 +29,10 @@ Ground rules:
 | `resources.json`, `policy.json` | memex repo root | `~/.loom/config/` (per machine, not tracked) |
 | `~/.memex/workspaces/config.json`, `~/.memex/prwatch/` | | same place, untouched |
 | Codex / Copilot hooks and MCP | memex `hooks/codex.py`, `hooks/copilot.py`, `tools/mcp_bridge.py` | `loom/adapters/`, `mcp_server.py` |
+| Google Antigravity | not connected | optional: a plugin in `~/.gemini/config/plugins/loom` ([antigravity.md](antigravity.md)) |
+| Instruction-like sentences in prompts ("don't push yet") | saved as short notes that any session in the project could be shown | not saved any more; `config/hooks.json` `constraint_capture` and `MEMEX_CONSTRAINT_CAPTURE` do nothing |
+| Handoff notes written at compaction and session end | shown to every session in the project | shown only to the session that wrote them; notes saved on purpose still reach everyone |
+| Embedding model and `.env` | | unchanged; switching to EmbeddingGemma 2 is optional and separate (memex `docs/embeddings.md`) |
 | Coordination between machines over the LAN (a device using another machine's server) | supported | dropped: each machine coordinates its own sessions |
 
 ## 1. Look, then ask the user
@@ -39,11 +43,11 @@ Look first, without asking:
     git -C ~/.memex/memex status -sb                # branch, and any local changes (whose?)
     git -C ~/.memex/memex log -1 --oneline          # note it: the undo goes back here
     curl -s -m 3 localhost:8765/health              # the memory server answers
-    ls -d ~/.claude*; ls ~/.codex ~/.copilot 2>/dev/null
+    ls -d ~/.claude*; ls -d ~/.codex ~/.copilot ~/.gemini/config 2>/dev/null
 
 Call `sessions_active` and `checkout_status(~/.memex/memex)` (memex's own tools, still there). Note which Claude
-config dirs have memex hooks, whether Codex or Copilot use memex, which sessions are active, and whether
-`resources_status` shows a job holding a resource right now.
+config dirs have memex hooks, whether Codex or Copilot use memex, whether Antigravity is installed (`~/.gemini/config`),
+which sessions are active, and whether `resources_status` shows a job holding a resource right now.
 
 Then ask only these, in plain words, in one short message, and wait:
 
@@ -52,7 +56,7 @@ Then ask only these, in plain words, in one short message, and wait:
 > A. What name should the agents use for you in their messages? [the one your instructions use now]
 > B. <N> other sessions are working right now. Switch now (they keep working; they get the new tools when they
 >    restart), or wait until they are done? [switch now]
-> C. I found <Codex / Copilot / neither>. Move them too? [yes]
+> C. I found <Codex / Copilot / Antigravity / none of the others>. Connect them to loom too? [yes]
 
 If B is "wait", stop here and say what you will need to start again.
 
@@ -107,16 +111,19 @@ These two go back to back: between them, running sessions have memory but no coo
 `CLAUDE.md loom section`. Hook changes reach running sessions at once; the MCP change reaches new sessions
 (running ones keep their HTTP connection to memex until they restart, which still works for memory tools).
 
-Codex and Copilot (answer C):
+Codex, Copilot and Antigravity (answer C; run only the lines for what is installed):
 
     python3 ~/.loom/adapters/install_codex.py && python3 ~/.loom/adapters/install_codex.py --check
     python3 ~/.loom/adapters/install_copilot.py && python3 ~/.loom/adapters/install_copilot.py --check
+    python3 ~/.loom/adapters/install_antigravity.py && python3 ~/.loom/adapters/install_antigravity.py --check
 
-Codex asks once to trust the changed hooks (Settings > Hooks, or /hooks); say so to the user.
+Codex asks once to trust the changed hooks (Settings > Hooks, or /hooks); say so to the user. Antigravity loads the
+plugin in its next new conversation.
 
 Undo: `python3 ~/.loom/install.py --remove` puts memex's own hooks and HTTP MCP entry back (from the
 memex manifest); every file changed also has a `.bak-loom-<time>` copy next to it. Then `git -C ~/.memex/memex
-checkout <the commit noted in step 1>` if the old memex is needed too.
+checkout <the commit noted in step 1>` if the old memex is needed too. Antigravity:
+`python3 ~/.loom/adapters/install_antigravity.py --remove`.
 
 ## 6. Deploy the memex server
 

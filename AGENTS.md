@@ -2,12 +2,13 @@
 
 Humans start with [README.md](README.md). Installing on a new machine: [docs/SETUP.md](docs/SETUP.md). Moving a
 machine where memex runs on its own: [docs/MIGRATION.md](docs/MIGRATION.md). Both are written for the Claude Code
-session doing the work. Codex and Copilot details: [docs/codex.md](docs/codex.md), [docs/copilot.md](docs/copilot.md).
+session doing the work. Codex, Copilot and Antigravity details: [docs/codex.md](docs/codex.md), [docs/copilot.md](docs/copilot.md),
+[docs/antigravity.md](docs/antigravity.md).
 
 ## How it works
 
 ```
-Claude Code / Codex / Copilot
+Claude Code / Codex / Copilot / Antigravity
    │  every hook event                          │  tools (stdio MCP, one process per session, named `lessons`)
    ▼                                            ▼
  hook.py <Event>                              mcp_server.py
@@ -33,7 +34,7 @@ only. With it, the agent sees one hook and one tool list that cover both.
 | `install.py` | wires loom into Claude Code config dirs (`settings.json`, `.claude.json`, `CLAUDE.md`); `--check`, `--remove` |
 | `instructions.md` | the `CLAUDE.md` section install.py adds (`{user}` becomes `--user-name`) |
 | `loom/` | `env`, `filestate` (locked JSON files), `locks`, `presence`, `resources`, `jobs`, `coordination` (texts and tools), `guards`, `shell_writes` (what a shell command changes), `pathkey`, `redaction` |
-| `adapters/` | `codex.py`, `copilot.py` and their installers (`~/.codex`; Copilot CLI, VS Code, JetBrains) |
+| `adapters/` | `codex.py`, `copilot.py`, `antigravity.py` and their installers (`~/.codex`; Copilot CLI, VS Code, JetBrains; a plugin in `~/.gemini/config/plugins/loom`) |
 | `tools/` | `workspace.py` (checkout pool), `prwatch.py` (watch PRs), `resource.py` (hold a resource around a command), `jobs.py` (put a job on the board), `session_copy.py` |
 | `config/` | `*.example.json`: `policy` (per-branch repos), `resources` (capacities, command patterns), `workspaces`; a machine's own copy without `.example` (not tracked) wins |
 | `tests/` | `./run_tests.sh` (`MEMEX_CORE` points at a memex checkout for the memory parts) |

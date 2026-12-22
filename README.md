@@ -2,10 +2,10 @@
   <img src="docs/images/banner.svg" alt="loom: one entry point that weaves your coding agents together" width="100%">
 </p>
 
-One entry point for your AI coding agents. Claude Code, OpenAI Codex and GitHub Copilot all talk to loom, and loom
-makes sure several sessions on one computer work together instead of tripping over each other: two sessions never
-edit the same file at once, nobody switches a branch under someone else, and a long job on the GPU is not started
-twice. Paired with memex, a memory server for coding agents, it also brings each session the right memories. It
+One entry point for your AI coding agents. Claude Code, OpenAI Codex, GitHub Copilot and Google Antigravity all talk
+to loom, and loom makes sure several sessions on one computer work together instead of tripping over each other: two
+sessions never edit the same file at once, nobody switches a branch under someone else, and a long job on the GPU is
+not started twice. Paired with memex, a memory server for coding agents, it also brings each session the right memories. It
 runs on your own computer, macOS or Windows, with nothing but Python.
 
 ## Get started
