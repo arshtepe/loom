@@ -38,7 +38,7 @@ computer where memex already runs, it moves it over instead (docs/MIGRATION.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
-  <img src="docs/images/how-it-works-light.svg" alt="Claude Code, Codex and Copilot call loom's hook and MCP server; loom asks memex for memory and keeps the coordination between sessions on this machine" width="100%">
+  <img src="docs/images/how-it-works-light.svg" alt="Claude Code, Codex, Copilot and Antigravity call loom's hook and MCP server; loom asks memex for memory and keeps the coordination between sessions on this machine" width="100%">
 </picture>
 
 Each agent runs one hook (`hook.py`) at every step and talks to one MCP server (`mcp_server.py`, started per session).
