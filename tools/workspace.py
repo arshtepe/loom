@@ -45,7 +45,8 @@ def say(msg: str) -> None:
 
 
 def git(d: str, *args: str, check: bool = False, timeout: int = 600) -> subprocess.CompletedProcess:
-    r = subprocess.run(["git", "-C", d, *args], capture_output=True, text=True, timeout=timeout)
+    r = subprocess.run(["git", "-C", d, *args], capture_output=True, timeout=timeout,
+                       encoding="utf-8", errors="replace")
     if check and r.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} in {d} failed: {r.stderr.strip()[:300]}")
     return r
@@ -59,7 +60,7 @@ def same_remote(a: str | None, b: str | None) -> bool:
 def load_config(path: str) -> dict:
     if not os.path.exists(path):
         raise SystemExit(f"no config at {path}; run: workspace.py init")
-    cfg = json.load(open(path))
+    cfg = json.load(open(path, encoding="utf-8"))
     cfg["base"] = os.path.expanduser(cfg.get("base") or os.path.dirname(path))
     for spec in cfg.get("repos", {}).values():
         spec["pool"] = [os.path.expanduser(p) for p in spec.get("pool", [])]
@@ -164,7 +165,8 @@ def cmd_acquire(a, cfg) -> int:
         return 2
     os.makedirs(os.path.dirname(d), exist_ok=True)
     say(f"  cloning {spec['remote']} into {d} {' '.join(spec.get('clone_args', []))} ...")
-    c = subprocess.run(["git", "clone", *spec.get("clone_args", []), spec["remote"], d], capture_output=True, text=True, timeout=1800)
+    c = subprocess.run(["git", "clone", *spec.get("clone_args", []), spec["remote"], d], capture_output=True,
+                       timeout=1800, encoding="utf-8", errors="replace")
     if c.returncode != 0:
         coordination.release_checkout(a.session, d)
         say(f"clone failed: {c.stderr.strip()[:400]}")
@@ -202,7 +204,7 @@ def cmd_init(a, cfg_path) -> int:
     if os.path.exists(cfg_path):
         print(f"{cfg_path} exists; left untouched")
     else:
-        json.dump(DEFAULT_SPEC, open(cfg_path, "w"), indent=2)
+        json.dump(DEFAULT_SPEC, open(cfg_path, "w", encoding="utf-8"), indent=2)
         print(f"wrote {cfg_path}")
     return 0
 
@@ -230,4 +232,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    from loom import env
+    env.utf8_stdio()
     raise SystemExit(main())

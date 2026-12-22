@@ -68,7 +68,7 @@ def rewriter(src_home: str, dst_home: str):
 
 
 def is_cli(path: str, max_lines: int = 200) -> bool:
-    with open(path, errors="replace") as fh:
+    with open(path, errors="replace", encoding="utf-8") as fh:
         for i, line in enumerate(fh):
             if '"entrypoint":"cli"' in line or '"entrypoint": "cli"' in line:
                 return True
@@ -91,7 +91,7 @@ def newest_mtime(transcript: str) -> float:
 def summarize(path: str) -> dict:
     """cwd, first/last timestamps, title, model and prompt count of a transcript."""
     out = {"cwd": None, "first": None, "last": None, "title": None, "model": None, "prompts": 0, "first_prompt": None}
-    with open(path, errors="replace") as fh:
+    with open(path, errors="replace", encoding="utf-8") as fh:
         for line in fh:
             try:
                 o = json.loads(line)
@@ -163,7 +163,8 @@ print(json.dumps({"home": home, "uid": os.getuid(), "account": a, "org": o, "ent
 
 
 def ssh_python(host: str, code: str) -> dict:
-    r = subprocess.run(SSH + [host, "python3", "-"], input=code, capture_output=True, text=True, timeout=600)
+    r = subprocess.run(SSH + [host, "python3", "-"], input=code, capture_output=True, timeout=600,
+                       encoding="utf-8", errors="replace")
     if r.returncode:
         sys.exit(f"ssh {host} failed: {r.stderr.strip()[-400:]}")
     return json.loads(r.stdout.strip().splitlines()[-1])
@@ -174,7 +175,7 @@ def local_cli_account() -> str | None:
         d = CLI_CONFIG_DIR[0]
         path = os.path.join(HOME, ".claude.json") if os.path.realpath(d) == os.path.realpath(os.path.join(HOME, ".claude")) \
             else os.path.join(d, ".claude.json")
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             return (json.load(fh).get("oauthAccount") or {}).get("accountUuid")
     except (OSError, ValueError):
         return None
@@ -204,7 +205,7 @@ def push(host: str, dry: bool, all_: bool, force: bool) -> int:
         sys.exit(f"refusing: {host!r} is not an ssh destination")
     state_file = os.path.join(STATE_DIR, "session-copy-" + re.sub(r"[^A-Za-z0-9.-]", "_", host) + ".json")
     try:
-        last = json.load(open(state_file)).get("last_push", 0)
+        last = json.load(open(state_file, encoding="utf-8")).get("last_push", 0)
     except (OSError, ValueError):
         last = 0
     started = time.time()
@@ -260,7 +261,7 @@ def push(host: str, dry: bool, all_: bool, force: bool) -> int:
                 e = app_entry(sid, info, cwd)
                 p = os.path.join(stage, APP_SESSIONS, first["account"], first["org"], e["sessionId"] + ".json")
                 os.makedirs(os.path.dirname(p), exist_ok=True)
-                json.dump(e, open(p, "w"))
+                json.dump(e, open(p, "w", encoding="utf-8"))
                 os.chmod(p, 0o600)
                 counts["entries"] += 1
             enc = os.path.basename(os.path.dirname(t))
@@ -274,7 +275,8 @@ def push(host: str, dry: bool, all_: bool, force: bool) -> int:
             return 0
         if counts["files"] or counts["entries"]:
             tar = subprocess.Popen(["tar", "cf", "-", "-C", stage, "."], stdout=subprocess.PIPE)
-            r = subprocess.run(SSH + [host, "tar xf - -C ~"], stdin=tar.stdout, capture_output=True, text=True)
+            r = subprocess.run(SSH + [host, "tar xf - -C ~"], stdin=tar.stdout, capture_output=True,
+                               encoding="utf-8", errors="replace")
             tar.wait()
             if r.returncode or tar.returncode:
                 sys.exit(f"copy failed: {r.stderr.strip()[-400:]}")
@@ -284,12 +286,12 @@ def push(host: str, dry: bool, all_: bool, force: bool) -> int:
         for src, dst in scratch:
             subprocess.run(SSH + [host, "mkdir -p -- " + shlex.quote(dst)], check=True)
             r = subprocess.run(["rsync", "-a", "--update", "--protect-args", src + "/", f"{host}:{dst}/"],
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
             if r.returncode:
                 bad += 1
                 print(f"scratchpad failed: {src}: {r.stderr.strip()[-200:]}")
         os.makedirs(STATE_DIR, exist_ok=True)
-        json.dump({"last_push": started, "host": host, "counts": counts}, open(state_file, "w"))
+        json.dump({"last_push": started, "host": host, "counts": counts}, open(state_file, "w", encoding="utf-8"))
         print("done" + (f", {bad} scratchpads failed" if bad else "") + ". Restart the Claude app there to see new sessions.")
         return 1 if bad else 0
     finally:
@@ -312,4 +314,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from loom import env  # noqa: E402
+    env.utf8_stdio()
     sys.exit(main())

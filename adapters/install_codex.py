@@ -86,7 +86,7 @@ def toml_block() -> str:
 
 def set_toml(path: str, remove: bool) -> str:
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             text = fh.read()
     except FileNotFoundError:
         text = ""
@@ -99,14 +99,15 @@ def set_toml(path: str, remove: bool) -> str:
     new = text if remove else text.rstrip("\n") + ("\n\n" if text.strip() else "") + toml_block()
     if not os.path.exists(path) and not new.strip():
         return "nothing"
-    old = open(path).read() if os.path.exists(path) else None
+    old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
     if new == old:
         return "current"
     mode = os.stat(path).st_mode & 0o777 if old is not None else 0o600   # config.toml can hold other servers' keys
     if old is not None:
         ic.shutil.copy2(path, f"{path}.bak-memex-{ic.time.strftime('%Y%m%d%H%M%S')}")
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with os.fdopen(os.open(path + ".tmp-memex", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), "w") as fh:
+    fd = os.open(path + ".tmp-memex", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(new)
     os.chmod(path + ".tmp-memex", mode)
     os.replace(path + ".tmp-memex", path)
@@ -116,7 +117,7 @@ def set_toml(path: str, remove: bool) -> str:
 def agents_file(home: str) -> str:
     override = os.path.join(home, "AGENTS.override.md")
     try:
-        if open(override).read().strip() and START not in open(override).read():
+        if open(override, encoding="utf-8").read().strip() and START not in open(override, encoding="utf-8").read():
             return override                 # Codex reads only the override while it is non-empty
     except OSError:
         pass
@@ -152,4 +153,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from loom import env  # noqa: E402
+    env.utf8_stdio()
     raise SystemExit(main())

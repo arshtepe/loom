@@ -36,7 +36,7 @@ PY = sys.executable or "python3"
 
 def memex_hooks(event: str, tool: str = "") -> list:
     try:
-        with open(MEMEX_MANIFEST) as fh:
+        with open(MEMEX_MANIFEST, encoding="utf-8") as fh:
             entries = json.load(fh).get(event) or []
     except (OSError, ValueError):
         return []
@@ -46,12 +46,14 @@ def memex_hooks(event: str, tool: str = "") -> list:
 def run_memex(entries: list, payload: dict) -> list:
     """[(code, stdout, stderr)] of each memory hook, run side by side."""
     data = json.dumps(payload)
+    utf8 = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}   # they print UTF-8 on Windows too
     out: list = [None] * len(entries)
 
     def one(i: int, e: dict) -> None:
         cmd = [PY, os.path.join(env.MEMEX_HOOKS, e["script"]), *e.get("args", [])]
         try:
-            p = subprocess.run(cmd, input=data, capture_output=True, text=True, timeout=float(e.get("timeout", 10)))
+            p = subprocess.run(cmd, input=data, capture_output=True, encoding="utf-8", errors="replace", env=utf8,
+                               timeout=float(e.get("timeout", 10)))
             out[i] = (p.returncode, p.stdout, p.stderr)
         except Exception as ex:  # noqa: BLE001  a memory hook that fails or hangs never stops the session
             out[i] = (0, "", f"{e['script']}: {type(ex).__name__}")
@@ -200,4 +202,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    env.utf8_stdio()
     raise SystemExit(main())

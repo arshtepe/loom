@@ -64,4 +64,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    from loom import env
+    env.utf8_stdio()
     raise SystemExit(main())

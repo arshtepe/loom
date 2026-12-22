@@ -42,7 +42,7 @@ def locked(path: str):
         t = _threads.setdefault(path, threading.RLock())
     with t:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        with open(path + ".lock", "a+") as fh:
+        with open(path + ".lock", "a+", encoding="utf-8") as fh:
             _lock(fh)
             try:
                 yield
@@ -52,7 +52,7 @@ def locked(path: str):
 
 def load(path: str, default: dict) -> dict:
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             d = json.load(fh)
         return d if isinstance(d, dict) else dict(default)
     except (OSError, ValueError):
@@ -62,7 +62,7 @@ def load(path: str, default: dict) -> dict:
 def save(path: str, data: dict) -> None:
     tmp = f"{path}.{os.getpid()}.tmp"
     try:
-        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as fh:
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as fh:
             json.dump(data, fh)
         os.replace(tmp, path)
     except OSError:

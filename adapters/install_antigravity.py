@@ -75,13 +75,13 @@ def other_lessons_server(home: str) -> bool:
 
 def write(path: str, text: str) -> bool:
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             if fh.read() == text:
                 return False
     except OSError:
         pass
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp-loom", "w") as fh:
+    with open(path + ".tmp-loom", "w", encoding="utf-8") as fh:
         fh.write(text)
     os.replace(path + ".tmp-loom", path)
     return True
@@ -159,4 +159,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from loom import env  # noqa: E402
+    env.utf8_stdio()
     raise SystemExit(main())

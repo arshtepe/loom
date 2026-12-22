@@ -10,7 +10,7 @@ for f in hook.py mcp_server.py install.py loom/*.py adapters/*.py tools/*.py; do
 if [ -x "$MEMEX_CORE/.venv/bin/python" ]; then "$MEMEX_CORE/.venv/bin/python" -m pyflakes . || ok=0; fi
 "$PY" -m unittest discover -s tests -t tests 2>&1 | grep -v "ResourceWarning\|_warnings.warn\|tracemalloc\|open(" | tail -4
 [ "${PIPESTATUS[0]}" = 0 ] || ok=0
-(cd tests && /usr/bin/python3 -m unittest test_guards test_hook test_jobs_hook test_codex test_copilot test_antigravity 2>&1 | tail -2; exit "${PIPESTATUS[0]}") || ok=0
+(cd tests && /usr/bin/python3 -m unittest test_guards test_hook test_jobs_hook test_codex test_copilot test_antigravity test_encoding 2>&1 | tail -2; exit "${PIPESTATUS[0]}") || ok=0
 "$PY" -m unittest discover -s tests/integration -t tests/integration 2>&1 | tail -2
 [ "${PIPESTATUS[0]}" = 0 ] || ok=0
 [ $ok = 1 ] && echo "ALL PASSED" || { echo "FAILED"; exit 1; }

@@ -48,7 +48,7 @@ STAMP = time.strftime("%Y%m%d%H%M%S")
 
 def memex_scripts() -> set:
     try:
-        with open(os.path.join(env.MEMEX_HOOKS, "manifest.json")) as fh:
+        with open(os.path.join(env.MEMEX_HOOKS, "manifest.json"), encoding="utf-8") as fh:
             m = json.load(fh)
     except (OSError, ValueError):
         return set()
@@ -83,7 +83,7 @@ def backup(path: str) -> None:
 
 def read_json(path: str) -> dict:
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             return json.load(fh)
     except FileNotFoundError:
         return {}
@@ -94,7 +94,7 @@ def write_json(path: str, doc: dict) -> None:
     mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o600
     tmp = path + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
-    with os.fdopen(fd, "w") as fh:
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2)
         fh.write("\n")
     os.chmod(tmp, mode)
@@ -168,9 +168,10 @@ def set_mcp(cfg: str, remove: bool) -> str:
         e.pop("CLAUDE_CONFIG_DIR", None)
         if path != os.path.expanduser("~/.claude.json"):     # the default dir keeps its state in ~/.claude.json
             e["CLAUDE_CONFIG_DIR"] = cfg
-        subprocess.run([cli, "mcp", "remove", NAME, "-s", "user"], env=e, capture_output=True, text=True, timeout=60)
+        subprocess.run([cli, "mcp", "remove", NAME, "-s", "user"], env=e, capture_output=True, timeout=60,
+                       encoding="utf-8", errors="replace")
         r = subprocess.run([cli, "mcp", "add-json", NAME, json.dumps(entry), "-s", "user"], env=e, capture_output=True,
-                           text=True, timeout=60)
+                           text=True, timeout=60, encoding="utf-8", errors="replace")
         if r.returncode == 0 and (read_json(path).get("mcpServers") or {}).get(NAME) == entry:
             return f"{'memex HTTP' if remove else 'loom stdio'} (claude mcp)"
     doc = read_json(path)
@@ -182,7 +183,7 @@ def set_mcp(cfg: str, remove: bool) -> str:
 def set_instructions(cfg: str, remove: bool, user: str) -> str:
     path = os.path.join(cfg, "CLAUDE.md")
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             text = fh.read()
     except FileNotFoundError:
         text = ""
@@ -200,14 +201,14 @@ def set_instructions(cfg: str, remove: bool, user: str) -> str:
         text = text[:i].rstrip("\n") + "\n\n" + (text[j + 1:] if j >= 0 else "")
     text = text.strip("\n")
     if not remove:
-        with open(os.path.join(ROOT, "instructions.md")) as fh:
+        with open(os.path.join(ROOT, "instructions.md"), encoding="utf-8") as fh:
             body = fh.read().replace("{user}", user).strip("\n")
         text = (text + "\n\n" if text else "") + f"{START}\n{body}\n{END}"
     text = text + "\n" if text else ""
     if text == before:
         return "unchanged"
     backup(path)
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         fh.write(text)
     return "removed" if remove else "written"
 
@@ -234,7 +235,7 @@ def status(cfg: str) -> list:
         else os.path.join(cfg, ".claude.json")
     m = (read_json(mpath).get("mcpServers") or {}).get(NAME) or {}
     try:
-        md = open(os.path.join(cfg, "CLAUDE.md")).read()
+        md = open(os.path.join(cfg, "CLAUDE.md"), encoding="utf-8").read()
     except OSError:
         md = ""
     return [f"{cfg}",
@@ -265,4 +266,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    env.utf8_stdio()
     raise SystemExit(main())

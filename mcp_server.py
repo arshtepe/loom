@@ -95,13 +95,13 @@ def memex_tools(msg: dict) -> list:
     tools = next((a["result"].get("tools") for a in answers if isinstance(a.get("result"), dict)), None)
     if tools is not None:
         try:
-            with open(TOOLS_CACHE, "w") as fh:
+            with open(TOOLS_CACHE, "w", encoding="utf-8") as fh:
                 json.dump(tools, fh)
         except OSError:
             pass
         return tools
     try:
-        with open(TOOLS_CACHE) as fh:
+        with open(TOOLS_CACHE, encoding="utf-8") as fh:
             return json.load(fh)
     except (OSError, ValueError):
         return []
@@ -154,4 +154,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    env.utf8_stdio()
     raise SystemExit(main())

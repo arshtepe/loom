@@ -73,7 +73,7 @@ class GhError(Exception):
 
 
 def gh(args: list[str]) -> str:
-    r = subprocess.run(["gh"] + args, capture_output=True, text=True, timeout=60)
+    r = subprocess.run(["gh"] + args, capture_output=True, text=True, timeout=60, encoding="utf-8", errors="replace")
     if r.returncode:
         raise GhError((r.stderr or r.stdout).strip()[:300])
     return r.stdout
@@ -232,7 +232,7 @@ def unhandled(pr: dict, handled: dict, me: str, skip=(), ignore=(), ignore_check
 
 def load_state(path: str) -> dict:
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             st = json.load(fh)
     except (OSError, ValueError):
         st = {}
@@ -245,7 +245,7 @@ def load_state(path: str) -> dict:
 def save_state(path: str, st: dict) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
-    with os.fdopen(fd, "w") as fh:
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
         json.dump(st, fh, indent=1)
     os.replace(tmp, path)
 
@@ -279,7 +279,7 @@ def report(lines: list[str]) -> bool:
         return True
     except BrokenPipeError:
         try:
-            sys.stdout = open(os.devnull, "w")      # or Python fails again flushing stdout on the way out
+            sys.stdout = open(os.devnull, "w", encoding="utf-8")  # or Python fails again flushing stdout on the way out
         except OSError:
             pass
         return False
@@ -394,4 +394,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from loom import env  # noqa: E402
+    env.utf8_stdio()
     sys.exit(main())

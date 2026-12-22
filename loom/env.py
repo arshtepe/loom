@@ -15,6 +15,17 @@ USER_NAME = os.environ.get("LOOM_USER_NAME") or "the user"     # how coordinatio
 LOCAL_DEVICE = os.environ.get("LESSONS_DEVICE_NAME", "this-mac")
 
 
+def utf8_stdio() -> None:
+    """Read and write UTF-8 on stdin, stdout and stderr; every script calls this first. Windows opens them in the
+    machine's code page: on 2026-12-22 a prompt with an accent reached memory garbled there, and one with a curly
+    quote or Cyrillic failed to decode, which the hook took for a bad payload and answered with nothing."""
+    for s in (sys.stdin, sys.stdout, sys.stderr):
+        try:
+            s.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):             # replaced in a test, already read from, or no console
+            pass
+
+
 def state_file(name: str) -> str:
     """A file in STATE. The folder is this user's only (0700): it holds other sessions' prompts and commands."""
     os.makedirs(STATE, mode=0o700, exist_ok=True)

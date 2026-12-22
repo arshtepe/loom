@@ -44,7 +44,7 @@ POLICY_FILE = os.environ.get("LESSONS_POLICY_FILE") or env.config_file("policy.j
 
 def _policy() -> dict:
     try:
-        with open(POLICY_FILE) as fh:
+        with open(POLICY_FILE, encoding="utf-8") as fh:
             return json.load(fh)
     except Exception:  # noqa: BLE001
         return {"repos": [], "default": "cooperative"}

@@ -60,13 +60,13 @@ def keep(sess: str, text: str) -> None:
     if not text.strip():
         return
     os.makedirs(STATE, mode=0o700, exist_ok=True)
-    with open(_file(sess), "a") as fh:
+    with open(_file(sess), "a", encoding="utf-8") as fh:
         fh.write(text.strip() + "\n\n")
 
 
 def take(sess: str) -> str:
     try:
-        with open(_file(sess)) as fh:
+        with open(_file(sess), encoding="utf-8") as fh:
             text = fh.read().strip()
         os.remove(_file(sess))
     except OSError:
@@ -192,12 +192,12 @@ def shape(event: str, p: dict, answer: dict, ms: int) -> None:
            os.environ.get("ANTIGRAVITY_ROOT_CONVERSATION_ID") != os.environ.get("ANTIGRAVITY_CONVERSATION_ID")}
     path = os.path.join(STATE, "payloads.jsonl")
     os.makedirs(STATE, mode=0o700, exist_ok=True)
-    with open(path, "a") as fh:
+    with open(path, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(row) + "\n")
     if os.path.getsize(path) > SHAPES_KEEP * 600:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             lines = fh.readlines()[-SHAPES_KEEP:]
-        with open(path, "w") as fh:
+        with open(path, "w", encoding="utf-8") as fh:
             fh.writelines(lines)
 
 
@@ -221,4 +221,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from loom import env  # noqa: E402
+    env.utf8_stdio()
     raise SystemExit(main())

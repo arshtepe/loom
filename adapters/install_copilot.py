@@ -115,7 +115,7 @@ def strip_jsonc(text: str) -> str:
 
 def read_json(path: str) -> dict:
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             text = fh.read()
     except FileNotFoundError:
         return {}
@@ -131,7 +131,7 @@ def write_json(path: str, doc: dict, backed_up: list) -> None:
         backed_up.append(path)
     mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o600   # keep a 600 config 600
     tmp = path + ".tmp-memex"
-    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), "w") as fh:
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), "w", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2)
         fh.write("\n")
     os.chmod(tmp, mode)
@@ -141,7 +141,7 @@ def write_json(path: str, doc: dict, backed_up: list) -> None:
 def set_section(path: str, remove: bool = False, start: str = START, end: str = END, body: str = INSTRUCTIONS) -> str:
     """Put the marked memex section into an instructions file (or take it out), leaving the rest alone."""
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             text = fh.read()
     except FileNotFoundError:
         text = ""
@@ -154,7 +154,7 @@ def set_section(path: str, remove: bool = False, start: str = START, end: str = 
     if not text and not os.path.exists(path):
         return "nothing"
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         fh.write(text + "\n" if text else "")
     return "removed" if remove else "written"
 
@@ -191,7 +191,7 @@ def status() -> list[str]:
 
 def _read(path: str) -> str:
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             return fh.read()
     except OSError:
         return ""
@@ -228,4 +228,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from loom import env  # noqa: E402
+    env.utf8_stdio()
     raise SystemExit(main())

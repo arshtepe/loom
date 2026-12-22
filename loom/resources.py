@@ -34,7 +34,7 @@ _st: dict = {"holds": [], "queue": []}
 
 def config() -> dict:
     try:
-        with open(CONFIG) as fh:
+        with open(CONFIG, encoding="utf-8") as fh:
             return json.load(fh)
     except Exception:  # noqa: BLE001
         return {}

@@ -88,14 +88,14 @@ def keep(sess: str, text: str) -> None:
     if not text.strip():
         return
     os.makedirs(STATE, mode=0o700, exist_ok=True)
-    with open(_pending(sess), "a") as fh:
+    with open(_pending(sess), "a", encoding="utf-8") as fh:
         fh.write(text.strip() + "\n\n")
 
 
 def take(sess: str) -> str:
     path = _pending(sess)
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             text = fh.read().strip()
         os.remove(path)
     except OSError:
@@ -159,4 +159,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    from loom import env
+    env.utf8_stdio()
     raise SystemExit(main())

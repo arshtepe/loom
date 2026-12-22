@@ -42,7 +42,8 @@ def repo_of(path: str) -> tuple:
 
     def g(*a: str) -> str:
         try:
-            return subprocess.run(["git", "-C", d, *a], capture_output=True, text=True, timeout=1).stdout.strip()
+            return subprocess.run(["git", "-C", d, *a], capture_output=True, timeout=1, encoding="utf-8",
+                                  errors="replace").stdout.strip()
         except Exception:  # noqa: BLE001
             return ""
     root = g("rev-parse", "--show-toplevel")
@@ -155,7 +156,7 @@ def job_started(session: str, tool_use_id: str, inp: dict, cwd: str) -> str:
     ids = [j["id"] for j in others]
     path = _seen_file(sess)
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             seen = set(fh.read().split())
     except OSError:
         seen = set()
@@ -163,7 +164,7 @@ def job_started(session: str, tool_use_id: str, inp: dict, cwd: str) -> str:
         return ""
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w") as fh:
+        with open(path, "w", encoding="utf-8") as fh:
             fh.write(" ".join(sorted(seen | set(ids))))
     except OSError:
         pass
