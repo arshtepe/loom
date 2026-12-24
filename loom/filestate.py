@@ -15,23 +15,23 @@ import random
 import threading
 import time
 
-# Windows: seconds to wait for a lock before TimeoutError (a hook has about that long)
+# seconds to wait for a lock before TimeoutError (a hook has about that long); without a time of its own only on Windows
 LOCK_WAIT = float(os.environ.get("LESSONS_LOCK_WAIT", "10"))
 
 if os.name == "nt":
     import msvcrt
 
-    def _lock(fh) -> None:
+    def _lock(fh, patience: float) -> None:
         """Not LK_LOCK: that looks once a second, ten times, and then fails with "Resource deadlock avoided". On
         2026-12-23 a queue of 44 jobs kept a lock busy about half the time, and dozens of them died that way."""
-        deadline = time.monotonic() + LOCK_WAIT
+        deadline = time.monotonic() + patience
         while True:
             fh.seek(0)
             try:
                 return msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
             except OSError:
                 if time.monotonic() >= deadline:
-                    raise TimeoutError(f"{fh.name} is still locked after {LOCK_WAIT:.0f} s") from None
+                    raise TimeoutError(f"{fh.name} is still locked after {patience:.0f} s") from None
             time.sleep(random.uniform(0.02, 0.1))
 
     def _unlock(fh) -> None:
@@ -40,8 +40,18 @@ if os.name == "nt":
 else:
     import fcntl
 
-    def _lock(fh) -> None:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+    def _lock(fh, patience: float) -> None:
+        """Waits as long as it takes, unless the caller named a time: a hook's turn comes, and the system counts for it."""
+        if patience >= LOCK_WAIT:
+            return fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        deadline = time.monotonic() + patience
+        while True:
+            try:
+                return fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"{fh.name} is still locked after {patience:.0f} s") from None
+            time.sleep(0.05)
 
     def _unlock(fh) -> None:
         fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
@@ -51,13 +61,13 @@ _mu = threading.Lock()
 
 
 @contextlib.contextmanager
-def locked(path: str):
+def locked(path: str, patience: float | None = None):
     with _mu:
         t = _threads.setdefault(path, threading.RLock())
     with t:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         with open(path + ".lock", "a+", encoding="utf-8") as fh:
-            _lock(fh)
+            _lock(fh, LOCK_WAIT if patience is None else patience)
             try:
                 yield
             finally:

@@ -194,12 +194,16 @@ class Queue(unittest.TestCase):
 
     def test_a_big_job_is_not_starved_by_small_ones(self):
         """sims has 3 units: 2 are used, a job of 3 waits, and a job of 1 that would fit has to wait behind it."""
-        env = [sys.executable, "-c", "import time; time.sleep(4)"]
-        self.job("aaaaaaaa-1", "two-units", 0, "--units", "2", resource="sims", command=env)
+        until_told = [sys.executable, "-c", "import os, sys, time\nwhile not os.path.exists(sys.argv[1]): time.sleep(0.05)",
+                      os.path.join(self.d, "go")]
+        self.job("aaaaaaaa-1", "two-units", 0, "--units", "2", resource="sims", command=until_told)
         self.until(lambda: resources.status("sims")[0]["used"] == 2, why="2 units used")
         self.job("bbbbbbbb-1", "big", 0.5, "--units", "3", resource="sims")
         self.waiting(1, "sims")
         self.job("cccccccc-1", "small", 0.2, resource="sims")
+        self.waiting(2, "sims")
+        self.assertEqual(self.at("small", "start"), 0.0)
+        self.go()
         self.started("small")
         self.assertLess(self.at("big", "end"), self.at("small", "start"))
 
@@ -219,24 +223,30 @@ class Queue(unittest.TestCase):
 
     def test_a_command_that_outlives_its_killed_job_keeps_the_resource(self):
         """2026-11-02: stopping the task ended only resource.py; the render ran on beside the job that came next."""
-        p = self.job("aaaaaaaa-1", "orphan", 5)
+        p = self.job("aaaaaaaa-1", "orphan", "told")
         self.started("orphan")
         self.command_pid()
         self.job("bbbbbbbb-1", "next")
         self.waiting(1)
         self.kill(p)
+        time.sleep(3)
+        self.assertEqual(self.at("next", "start"), 0.0, "its command still works")
+        self.go()
         self.started("next")
         self.assertTrue(0 < self.at("orphan", "end") <= self.at("next", "start"))
 
     @unittest.skipUnless(os.name == "nt", "elsewhere an orphan's parent is process 1, so it cannot be traced")
     def test_so_does_a_grandchild_when_job_and_command_are_killed(self):
-        p = self.job("aaaaaaaa-1", "deep", 6, deep=True)
+        p = self.job("aaaaaaaa-1", "deep", "told", deep=True)
         self.started("deep")
         child = self.command_pid()
         self.job("bbbbbbbb-1", "next")
         self.waiting(1)
         self.kill(p)
         self.kill_pid(child)
+        time.sleep(3)
+        self.assertEqual(self.at("next", "start"), 0.0, "what the command started still works")
+        self.go()
         self.started("next")
         self.assertTrue(0 < self.at("deep", "end") <= self.at("next", "start"))
 
@@ -258,7 +268,7 @@ class Queue(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "no Ctrl-C to a single process there")
     def test_ctrl_c_while_waiting_leaves_the_line(self):
-        self.job("aaaaaaaa-1", "one", 3)
+        self.job("aaaaaaaa-1", "one", "told")
         self.started("one")
         p = self.job("bbbbbbbb-1", "two")
         self.waiting(1)
@@ -267,17 +277,19 @@ class Queue(unittest.TestCase):
         self.assertEqual(resources.status("gpu")[0]["queue"], [])
 
     def test_releasing_the_session_does_not_pull_the_resource_from_under_its_job(self):
-        self.job("aaaaaaaa-1", "runs", 4)
+        self.job("aaaaaaaa-1", "runs", "told")
         self.started("runs")
         self.assertEqual(resources.release("aaaaaaaa-1")["running"], ["gpu"])
         self.job("bbbbbbbb-1", "next")
+        self.waiting(1)
+        self.go()
         self.started("next")
         self.assertTrue(0 < self.at("runs", "end") <= self.at("next", "start"))
 
     # ---- the command itself
     def test_a_wait_that_runs_out_leaves_the_line(self):
         """2026-10-11: gives up with 75, and must not stand in the way after that."""
-        self.job("aaaaaaaa-1", "one", 6)
+        self.job("aaaaaaaa-1", "one", "told")
         self.started("one")
         p = self.job("bbbbbbbb-1", "two", 1, "--wait", "1")
         self.assertEqual(p.wait(30 * SLOW), 75)
@@ -436,7 +448,6 @@ class Queue(unittest.TestCase):
             self.assertRaises(OSError, qc.connect, True, 2)
         self.until(lambda: (qc.address() or {}).get("pid") not in (old, None), why="another server")
         self.waiting(1)
-        self.assertNotEqual(qc.address()["pid"], old)
         self.assertIn("replaced by build", self.server_log())
         self.go()
         self.started("next")
@@ -569,12 +580,13 @@ class Queue(unittest.TestCase):
     def test_the_line_of_an_older_loom_goes_first(self):
         now = time.time()
         old = {"resource": "gpu", "session": "aaaaaaaa-123", "units": 1, "purpose": "old", "since": now}
-        self.write_old([dict(old, expires=now + 4)], [dict(old, session="bbbbbbbb-123", seen=now - 894)])
+        hold, place = 4 * SLOW, 6 * SLOW                       # seconds until the one ends and the other lapses
+        self.write_old([dict(old, expires=now + hold)], [dict(old, session="bbbbbbbb-123", seen=now + place - 900, job="j", proc=None)])
         self.job("dddddddd-1", "new", "told")
         self.until(lambda: len(resources.status("gpu")[0]["queue"]) == 2, why="old and new in one line")
         self.assertEqual([h["purpose"] for h in resources.status("gpu")[0]["holders"]], ["old"])
         self.started("new")
-        self.assertGreater(self.at("new", "start"), now + 5.5, "after the old hold (4 s) and the old place (6 s)")
+        self.assertGreater(self.at("new", "start"), now + place - 0.5, "after the old hold and the old place")
         held = [h for h in filestate.load(self.old, {})["holds"] if h.get("by")]
         self.assertEqual(len(held), 1, "the old code sees that it is taken")
         self.go()
@@ -588,6 +600,68 @@ class Queue(unittest.TestCase):
         self.assertEqual(self.job("aaaaaaaa-1", "mine", 0.1).wait(20 * SLOW), 0)
         self.assertEqual(resources.release("aaaaaaaa-1")["released"], ["gpu"], "and it can still give it back")
         self.assertEqual(filestate.load(self.old, {})["holds"], [])
+
+    def test_a_session_that_asked_with_the_old_code_takes_its_place_along(self):
+        """2026-12-24: the new request waited behind the old one, which nobody renewed, and 13 jobs behind both."""
+        now = time.time()
+        old = {"resource": "gpu", "units": 1}
+        for name in ("resource-queue.json", "resources.json"):
+            with self.subTest(name):
+                self.write_old([], [dict(old, session="aaaaaaaa-1", since=now - 100, seen=now), dict(old, session="cccccccc-1", since=now - 50, seen=now)], name)
+                self.assertTrue(resources.acquire("aaaaaaaa-1", "gpu")["granted"], "it was first, and still is")
+                left = filestate.load(os.path.join(self.d, name), {})
+                self.assertEqual([q["session"] for q in left["queue"]], ["cccccccc-1"])
+                self.assertFalse(resources.acquire("dddddddd-1", "gpu")["granted"])
+                resources.release("aaaaaaaa-1")
+                self.assertFalse(resources.acquire("dddddddd-1", "gpu")["granted"], "the old line goes on: c was before d")
+                self.assertTrue(resources.acquire("cccccccc-1", "gpu")["granted"])
+                resources.release("cccccccc-1")
+                resources.release("dddddddd-1")
+
+    def test_a_session_that_holds_it_with_the_old_code_renews_it_with_the_new(self):
+        now = time.time()
+        old = {"resource": "gpu", "units": 1, "since": now}
+        self.write_old([dict(old, session="aaaaaaaa-1", expires=now + 900)], [dict(old, session="bbbbbbbb-1", seen=now)])
+        r = resources.acquire("aaaaaaaa-1", "gpu")
+        self.assertTrue(r["granted"] and r["renewed"], r)
+        self.assertEqual(len(resources.status("gpu")[0]["holders"]), 1)
+        resources.release("aaaaaaaa-1")
+        self.until(lambda: filestate.load(self.old, {})["holds"] == [], why="nothing is left")
+
+    def test_who_does_not_come_for_its_turn_holds_nobody_up(self):
+        with mock.patch.dict(os.environ, {"LOOM_QUEUE_ANSWER_WITHIN": str(3 * SLOW)}):
+            a = resources.acquire("aaaaaaaa-1", "gpu", ttl_s=600)
+        self.assertEqual(resources.acquire("bbbbbbbb-1", "gpu")["position"], 1)
+        self.job("cccccccc-1", "job", 0.1)
+        self.waiting(2)
+        resources.release("aaaaaaaa-1", token=a["token"])
+        self.started("job")
+        self.assertEqual([q["session"] for q in resources.status("gpu")[0]["queue"]], ["bbbbbbbb-1"], "b keeps its place")
+        self.until(lambda: resources.acquire("bbbbbbbb-1", "gpu")["granted"], why="and gets it when it asks")
+
+    def test_a_jammed_old_file_does_not_hold_up_the_status(self):
+        """Hooks ask for it before a session's every step. 2026-12-24: 12 s once, behind the lock of the old file."""
+        now = time.time()
+        self.write_old([{"resource": "gpu", "session": "aaaaaaaa-1", "units": 1, "since": now, "expires": now + 900}], [])
+        self.job("bbbbbbbb-1", "new", 60)
+        self.waiting(1)
+        hold = ("import sys, time; sys.path.insert(0, sys.argv[1]); from loom import filestate\n"
+                "with filestate.locked(sys.argv[2]):\n    print('locked', flush=True); time.sleep(12)")
+        p = subprocess.Popen([sys.executable, "-c", hold, LOOM, self.old], stdout=subprocess.PIPE, text=True)
+        self.all.append(p)
+        self.assertEqual(p.stdout.readline().strip(), "locked")
+        took = []
+        for _ in range(12):
+            t = time.time()
+            r = resources.status("gpu")[0]
+            took.append(time.time() - t)
+            self.assertEqual((len(r["holders"]), len(r["queue"])), (1, 1))
+            time.sleep(0.4)
+        self.assertLess(max(took), 1.0 * SLOW, took)
+        self.kill_server()                                      # and without one
+        t = time.time()
+        resources.status("gpu")
+        self.assertLess(time.time() - t, 2.5 * SLOW)
 
     def test_what_a_dead_server_left_in_the_old_file_goes(self):
         self.write_old([], [])

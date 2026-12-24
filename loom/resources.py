@@ -141,5 +141,5 @@ def status(resource: str | None = None) -> list:
     except (OSError, ValueError, KeyError):
         pass
     old = OldLines([qc.path("resources.json"), qc.path("resource-queue.json")])
-    was = old.entries() if old.in_use() else {"holds": [], "queue": []}
+    was = old.entries(patience=1.0) if old.in_use() else {"holds": [], "queue": []}
     return rows({"holds": was["holds"] + st["holds"], "queue": was["queue"] + st["queue"]}, resource)

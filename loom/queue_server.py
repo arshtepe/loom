@@ -33,6 +33,7 @@ WORD_EVERY = 20.0                                              # everybody conne
 BACK_WITHIN = float(os.environ.get("LOOM_QUEUE_BACK_WITHIN", "45"))      # a place without a connection waits this long
 LINE_MAX = 64 * 1024
 PLACE_TTL = resources.QUEUE_TTL
+ANSWER_WITHIN = float(os.environ.get("LOOM_QUEUE_ANSWER_WITHIN", "90"))  # who asks now and then, when it is their turn
 
 
 class Conn:
@@ -75,6 +76,7 @@ class Server:
         self.line: list = []
         self.conns: set = set()
         self.fence, self.seq = 0, 0
+        self.seen_old: dict = {"holds": [], "queue": []}       # the old files as last read, for status()
         self.unmirror: list = []                               # (token, files): holds that ended, still in the old files
         self.line_saved = 0.0
         self.line_new = False
@@ -118,6 +120,11 @@ class Server:
     # ---- the rules
     def _first(self, resource: str) -> list:
         return sorted((w for w in self.line if w["resource"] == resource), key=lambda w: (w["since"], w["seq"]))
+
+    def _ready(self, resource: str) -> list:
+        """The line without those who have to ask for their turn and have not asked for a while. They keep their place and
+        come first when they do; until then a free resource does not stand still for them."""
+        return [w for w in self._first(resource) if w.get("stay") or time.time() - w["seen"] < ANSWER_WITHIN]
 
     def _free(self, resource: str, without: dict | None = None) -> int:
         return resources.spec(resource)["capacity"] - sum(
@@ -275,15 +282,27 @@ class Server:
 
         def may() -> bool:
             me = mine_in_line()
-            since = me["since"] if me else float(m.get("since") or time.time())
-            ahead = [w for w in self._first(res) if w is not me and w["since"] < since]
+            ahead = [w for w in self._ready(res) if w is not me and w["since"] < (me["since"] if me else since)]
             return units + sum(w["units"] for w in ahead) <= self._free(res) and time.monotonic() >= self.no_grants_until
         while time.monotonic() < self.no_grants_until:         # just started after a crash: the answer is known soon
             time.sleep(0.05)
         if key and self._covered(a["session"], res, units) and not self._own("", res, key):
             return {"granted": True, "covered": True, "renewed": False, "expires_in_min": round(ttl / 60), **self._row(res)}
+        since, had = float(m.get("since") or time.time()), None
+        if not key:
+            with self.old_mu:
+                was = self.old.adopt(a["session"], res, resources.same_holder) if self.old.in_use() else {"since": None, "hold": None}
+            had = was["hold"]
+            if was["since"] is not None or had:
+                since = min(x for x in (since, was["since"], had and had["since"]) if x is not None)
+                qc.note(f"{res}: {a['session'][:12]} brought its {'hold' if had else 'place'} from the old file")
+                self.seen_old = {k: [e for e in v if e.get("job") or e["resource"] != res or not resources.same_holder(
+                    e["session"], a["session"])] for k, v in self.seen_old.items()}
         with self.granting:
             with self.mu:
+                me = mine_in_line()
+                if me and since < me["since"]:
+                    me["since"], self.line_new = since, True
                 own = self._own(a["session"], res, key)
                 if own and units <= self._free(res, own):
                     was = dict(own)
@@ -296,16 +315,17 @@ class Server:
                         raise
                     return {"granted": True, "renewed": True, "token": own["key"], "fence": own["fence"],
                             "expires_in_min": round(ttl / 60), **self._row(res)}
-                can = not own and may()
-            w = dict(a, key=key or "s" + secrets.token_hex(8), proc=m.get("proc") if key else None)
-            if can and self._take_old(w):
+                can = not own and (may() or bool(had) and units <= self._free(res))
+            w = dict(a, key=key or "s" + secrets.token_hex(8), proc=m.get("proc") if key else None, since=me["since"] if me else since)
+            # what it had it keeps, also when an old file is locked just now
+            if can and (self._take_old(w) or had):
                 with self.mu:
-                    if may():
+                    if may() or had and units <= self._free(res):
                         h = self._grant(w, ttl)
                         me = mine_in_line()
                         self.line = [x for x in self.line if x is not me]
                         qc.note(f"{res}: {a['session'][:12]} got it ({h['fence']})")
-                        return {"granted": True, "renewed": False, "token": h["key"], "fence": h["fence"],
+                        return {"granted": True, "renewed": bool(had), "token": h["key"], "fence": h["fence"],
                                 "expires_in_min": round(ttl / 60), **self._row(res)}
                     self._not_taken(w)
         with self.mu:
@@ -316,7 +336,7 @@ class Server:
                     me.update(seen=time.time(), units=units, purpose=a["purpose"] or me.get("purpose"))
                 else:
                     self.seq += 1
-                    me = dict(w, since=float(m.get("since") or time.time()), seq=self.seq, seen=time.time(), conn=None)
+                    me = dict(w, seq=self.seq, seen=time.time(), conn=None)
                     self.line.append(me)
                     self.line_new = True
                 position = self._first(res).index(me) + 1
@@ -356,14 +376,16 @@ class Server:
         with self.old_mu:
             if self.old.in_use():
                 was = self.old.drop_session(session, name)
+                self.seen_old = {k: [e for e in v if e.get("job") or not match(e)] for k, v in self.seen_old.items()}
                 out["released"] += was["released"]
                 out["left_queue"] += was["left_queue"]
         self.poke()
         return out
 
     def op_status(self, conn: Conn, m: dict) -> dict:
-        with self.old_mu:
-            was = self.old.entries(5.0) if self.old.in_use() else {"holds": [], "queue": []}
+        """Never waits for the old files: hooks ask this before a session's every step, and an old file can stay locked for
+        many seconds (12 were seen on 2026-12-24). read_old() keeps seen_old fresh."""
+        was = self.seen_old
         with self.mu:
             st = {"holds": was["holds"] + [h for h in self.holds], "queue": was["queue"] + self.line}
             return {"rows": resources.rows(st, m.get("resource")), "pid": os.getpid()}
@@ -395,7 +417,7 @@ class Server:
             for res in {w["resource"] for w in list(self.line)}:
                 while True:
                     with self.mu:
-                        w = next(iter(self._first(res)), None)
+                        w = next(iter(self._ready(res)), None)
                         if not w or not w.get("stay") or not w["conn"] or w["units"] > self._free(res) or \
                                 time.monotonic() < max(self.no_grants_until, self.not_before.get(res, 0)):
                             break
@@ -403,7 +425,7 @@ class Server:
                         self.not_before[res] = time.monotonic() + 3
                         break
                     with self.mu:
-                        first = next(iter(self._first(res)), None)
+                        first = next(iter(self._ready(res)), None)
                         if first is not w or w["units"] > self._free(res):
                             self._not_taken(w)
                             continue
@@ -485,6 +507,16 @@ class Server:
             if time.monotonic() - self.used > IDLE:
                 qc.note("nobody needs me: ending")
                 self.stop()
+
+    def read_old(self) -> None:
+        while not self.stopping:
+            time.sleep(2)
+            try:
+                with self.old_mu:
+                    self.seen_old = self.old.entries(1.5) if self.old.in_use() else {"holds": [], "queue": []}
+            except Exception as e:  # noqa: BLE001  shown to people only; who gets what does not depend on it
+                qc.note(f"old files: {type(e).__name__}: {e}")
+                time.sleep(10)
 
     # ---- connections
     def serve(self, sock: socket.socket) -> None:
@@ -571,6 +603,7 @@ class Server:
         self.load()
         with self.old_mu:
             self.old.tidy({h["key"] for h in self.holds})
+            self.seen_old = self.old.entries() if self.old.in_use() else self.seen_old
         threading.stack_size(512 * 1024)
         s = self.listen()
         me = procs.myself()
@@ -592,6 +625,7 @@ class Server:
                 qc.note(str(e))
         qc.note(f"started, build {qc.BUILD}, port {s.getsockname()[1]}, {len(self.holds)} holds taken over")
         threading.Thread(target=self.keep, daemon=True).start()
+        threading.Thread(target=self.read_old, daemon=True).start()
         while not self.stopping:
             try:
                 c, _ = s.accept()

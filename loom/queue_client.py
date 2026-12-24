@@ -15,7 +15,7 @@ import time
 
 from loom import env, procs
 
-BUILD = 1                          # raise with every change of the server: a newer client has an older server replaced
+BUILD = 3                          # raise with every change of the server: a newer client has an older server replaced
 FOLDER = os.environ.get("LOOM_QUEUE_DIR") or env.STATE
 SILENCE = float(os.environ.get("LOOM_QUEUE_SILENCE", "90"))      # the server says something every 20 s; this is broken
 HELLO_WAIT = float(os.environ.get("LOOM_QUEUE_HELLO_WAIT", "30"))

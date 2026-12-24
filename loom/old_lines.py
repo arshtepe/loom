@@ -13,6 +13,8 @@ import time
 from loom import filestate, procs
 from loom.presence import same_session
 
+SILENT = 120.0                     # a place without a process that has not asked for this long holds nobody up
+
 KEEP = 24 * 3600.0                 # how long after somebody else's last write a file still counts
 QUEUE_TTL = 15 * 60.0              # the old code dropped a place not renewed for this long
 MARK = "loom-server"
@@ -71,13 +73,14 @@ class OldLines:
             return ok
 
     def take(self, hold: dict, capacity: int) -> list | None:
-        """Put `hold` into every file in use, if nobody else there holds or awaits the resource. All of them or none (None).
-        The answer, which files these are, is what give() needs."""
+        """Put `hold` into every file in use, if nobody else there holds the resource or asked for it earlier. All of them or
+        none (None). The answer, which files these are, is what give() needs."""
         done: list = []
 
         def put(d: dict) -> bool:
             theirs = [e for e in alive([h for h in d["holds"] if h.get("by") != MARK and h["resource"] == hold["resource"]])]
-            waits = alive([q for q in d["queue"] if q["resource"] == hold["resource"]])
+            waits = [q for q in alive([q for q in d["queue"] if q["resource"] == hold["resource"]])
+                     if q["since"] < hold["since"] and (q.get("job") or time.time() - q.get("seen", 0) < SILENT)]
             ours = sum(h["units"] for h in d["holds"] if h.get("by") == MARK and h["resource"] == hold["resource"]
                        and h.get("key") != hold["key"])
             if waits or sum(h["units"] for h in theirs) + ours + hold["units"] > capacity:
@@ -123,14 +126,15 @@ class OldLines:
             except OSError:
                 pass
 
-    def entries(self, fresh: float = 3.0) -> dict:
-        """Who else holds or waits in the files, at most `fresh` seconds old."""
+    def entries(self, fresh: float = 3.0, patience: float = 10.0) -> dict:
+        """Who else holds or waits in the files, at most `fresh` seconds old. A file that stays locked for `patience`
+        seconds is answered from the last look at it."""
         out: dict = {"holds": [], "queue": []}
         for p in self.in_use():
             at, d = self.cache.get(p, (0.0, None))
             if d is None or time.time() - at > fresh:
                 try:
-                    with filestate.locked(p):
+                    with filestate.locked(p, patience):
                         d = filestate.load(p, EMPTY, strict=True)
                     self.cache[p] = (time.time(), d)
                 except OSError:
@@ -139,6 +143,26 @@ class OldLines:
             out["holds"] += alive([h for h in d.get("holds", []) if h.get("by") != MARK])
             out["queue"] += alive(d.get("queue", []))
         return out
+
+    def adopt(self, session: str, resource: str, same) -> dict:
+        """What a session has in the files, now that it asks the server: taken out there. Its oldest "since", and its hold.
+        On 2026-12-24 a script asked with the old code and then with the new one, and waited behind itself."""
+        found: dict = {"since": None, "hold": None}
+
+        def move(d: dict) -> bool:
+            def its(e):
+                return e.get("by") != MARK and not e.get("job") and e["resource"] == resource and same(e["session"], session)
+            q, h = alive([e for e in d["queue"] if its(e)]), alive([e for e in d["holds"] if its(e)])
+            for e in q:
+                found["since"] = min(e["since"], found["since"] or e["since"])
+            found["hold"] = found["hold"] or (h[0] if h else None)
+            n = len(d["queue"]) + len(d["holds"])
+            d["queue"], d["holds"] = [e for e in d["queue"] if not its(e)], [e for e in d["holds"] if not its(e)]
+            return len(d["queue"]) + len(d["holds"]) != n
+        for p in self.in_use():
+            self._change(p, move)
+        self.cache.clear()
+        return found
 
     def drop_session(self, session: str, resource: str) -> dict:
         """resource_release of something a session took with the old code."""
