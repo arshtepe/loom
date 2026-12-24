@@ -143,10 +143,13 @@ def sessions_active() -> str:
 def resource_text(r: dict) -> str:
     head = f"{r['resource']}: {r['used']}/{r['capacity']} in use" + (f" ({r['about']})" if r.get("about") else "")
     rows = [f"  held by {who(h['session'])} x{h['units']} for {h['held_min']} min"
-            + (f": {h['purpose']}" if h.get("purpose") else "") + f" (expires in {h['expires_in_min']} min unless renewed)"
+            + (f": {h['purpose']}" if h.get("purpose") else "")
+            + (f" (expires in {h['expires_in_min']} min unless renewed)" if h.get("expires_in_min") is not None else "")
             for h in r["holders"]]
     rows += [f"  waiting #{i + 1}: {who(q['session'])} x{q['units']}, {q['waiting_min']} min" + (f": {q['purpose']}" if q.get("purpose") else "")
              for i, q in enumerate(r["queue"])]
+    if r.get("waiting", 0) > len(r["queue"]):
+        rows.append(f"  and {r['waiting'] - len(r['queue'])} more waiting")
     return "\n".join([head] + rows)
 
 
@@ -164,7 +167,8 @@ def resource_acquire(session: str, resource: str, purpose: str, units: int = 1, 
 
 def resource_release(session: str, resource: str = "") -> str:
     r = resources.release(session, resource or None)
-    return f"released {', '.join(r['released']) or 'nothing'}" + (f"; left the queue for {', '.join(r['left_queue'])}" if r["left_queue"] else "")
+    return f"released {', '.join(r['released']) or 'nothing'}" + (f"; left the queue for {', '.join(r['left_queue'])}" if r["left_queue"] else "") + \
+        (f"; a job of this session still runs or waits on {', '.join(r['running'])} and keeps its place: stop the job to free it" if r["running"] else "")
 
 
 def resources_status(resource: str = "") -> str:

@@ -11,14 +11,28 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import random
 import threading
+import time
+
+# Windows: seconds to wait for a lock before TimeoutError (a hook has about that long)
+LOCK_WAIT = float(os.environ.get("LESSONS_LOCK_WAIT", "10"))
 
 if os.name == "nt":
     import msvcrt
 
     def _lock(fh) -> None:
-        fh.seek(0)
-        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)      # retries for ~10 s, then raises
+        """Not LK_LOCK: that looks once a second, ten times, and then fails with "Resource deadlock avoided". On
+        2026-12-23 a queue of 44 jobs kept a lock busy about half the time, and dozens of them died that way."""
+        deadline = time.monotonic() + LOCK_WAIT
+        while True:
+            fh.seek(0)
+            try:
+                return msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"{fh.name} is still locked after {LOCK_WAIT:.0f} s") from None
+            time.sleep(random.uniform(0.02, 0.1))
 
     def _unlock(fh) -> None:
         fh.seek(0)
@@ -50,20 +64,39 @@ def locked(path: str):
                 _unlock(fh)
 
 
-def load(path: str, default: dict) -> dict:
-    try:
-        with open(path, encoding="utf-8") as fh:
-            d = json.load(fh)
-        return d if isinstance(d, dict) else dict(default)
-    except (OSError, ValueError):
-        return json.loads(json.dumps(default))
+def load(path: str, default: dict, strict: bool = False) -> dict:
+    """The file's content, or `default`. strict: a file that is there but cannot be opened just now is an OSError, for a
+    caller that writes back what it read and would wipe the rest."""
+    for left in range(40 if strict else 0, -1, -1):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                d = json.load(fh)
+            return d if isinstance(d, dict) else dict(default)
+        except (FileNotFoundError, ValueError):
+            break
+        except OSError:
+            if not left and strict:
+                raise
+            time.sleep(0.05 if left else 0)
+    return json.loads(json.dumps(default))
 
 
-def save(path: str, data: dict) -> None:
+def _replace(tmp: str, path: str) -> None:
+    """os.replace; Windows refuses while another process has the file open, which a reader has for a moment."""
+    for _ in range(40 if os.name == "nt" else 0):
+        try:
+            return os.replace(tmp, path)
+        except PermissionError:
+            time.sleep(0.05)
+    os.replace(tmp, path)
+
+
+def save(path: str, data: dict) -> bool:
     tmp = f"{path}.{os.getpid()}.tmp"
     try:
         with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as fh:
             json.dump(data, fh)
-        os.replace(tmp, path)
+        _replace(tmp, path)
+        return True
     except OSError:
-        pass                    # the board is information: a failed write never fails the caller's tool call
+        return False            # the board is information: a failed write never fails the caller's tool call

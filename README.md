@@ -46,7 +46,8 @@ When more than one session is open:
 - They can work in one project at once. Same-file edits, branch switches and `git add -A` over someone else's
   unfinished work are stopped with a plain message saying who is there and what to do instead.
 - Every session starts by seeing who else is working on this computer, where, and on what.
-- A job that needs the GPU or a model server waits its turn instead of breaking the one already running.
+- A job that needs the GPU or a model server waits its turn instead of breaking the one already running, also with
+  hundreds of jobs in line. A job that crashes makes room at once.
 - A session starting a long background job hears what else is running first.
 
 ## How it works
@@ -57,14 +58,16 @@ When more than one session is open:
 </picture>
 
 Each agent runs one hook (`hook.py`) at every step and talks to one MCP server (`mcp_server.py`, started per session).
-Loom keeps who works where in small files on this computer, with a lock per file, so there is no server to run. When
-memex is installed, the same hook runs memex's memory hooks and the MCP server passes memory tools through, so the
+Loom keeps who works where in small files on this computer, with a lock per file. Turns on the GPU and other shared
+resources are given out by one small background process, the queue server: the first job that needs it starts it, it ends
+by itself when nobody does, and there is nothing to install or watch. When memex is installed, the same hook runs memex's memory hooks and the MCP server passes memory tools through, so the
 agent sees one set of tools. Layout and internals: [AGENTS.md](AGENTS.md).
 
 ## Good to know
 
 Python 3.9 or newer, standard library only; macOS's built-in Python runs the hooks. Nothing leaves your computer:
-loom has no server and no network calls of its own (memory goes to your own memex server).
+loom makes no network calls (memory goes to your own memex server), and its queue server listens on this computer only and
+answers nobody without the key in loom's own state folder.
 
 Undo at any time with `python3 ~/.loom/install.py --remove`: it puts back what was there, and every file it changed
 also has a dated backup next to it.

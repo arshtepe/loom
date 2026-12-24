@@ -9,6 +9,9 @@ Forwarding goes through memex's tools/mcp_bridge.py (token and memory-domain hea
 sent events). The memory tool list is cached in state/memex-tools.json, so a session that starts while memex is down
 still sees every tool, and a call made then gets a clear error instead of a missing tool. Each line on stdin is one
 JSON-RPC message; each answer is one line on stdout. Python 3.9+, standard library only.
+
+With --shared it is something else: the one queue server of this computer, which owns the shared resources and the line
+of jobs for them (loom/queue_server.py). loom/queue_client.py starts it when somebody needs it; nobody does by hand.
 """
 from __future__ import annotations
 
@@ -17,6 +20,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if __name__ == "__main__" and sys.argv[1:] == ["--shared"]:
+    from loom import queue_server
+    sys.exit(queue_server.main())
 from loom import coordination as co  # noqa: E402
 from loom import env  # noqa: E402
 

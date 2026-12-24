@@ -36,6 +36,19 @@ class ResourceCli(unittest.TestCase):
         self.assertIn("job ran", p.stdout)
         self.assertIn("gpu: 0/1 in use", self.run_cli("status", "gpu").stdout)
 
+    def test_a_reader_with_the_file_open_does_not_lose_a_write(self):
+        import tempfile
+        import threading
+        from loom import filestate
+        path = os.path.join(tempfile.mkdtemp(), "s.json")
+        filestate.save(path, {"n": 1})
+        fh = open(path, encoding="utf-8")
+        t = threading.Timer(0.4, fh.close)      # Windows refuses to replace a file someone has open
+        t.start()
+        filestate.save(path, {"n": 2})
+        t.join()
+        self.assertEqual(filestate.load(path, {}), {"n": 2})
+
 
 class InstallKeepsPermissions(unittest.TestCase):
     def test_a_private_config_stays_private(self):

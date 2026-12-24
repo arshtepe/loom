@@ -100,7 +100,7 @@ class Resources(unittest.TestCase):
     A, B, C = "TSTUNIT-RA01", "TSTUNIT-RB02", "TSTUNIT-RC03"
 
     def setUp(self):
-        filestate.save(resources.STORE, {})
+        support.clear_queue()
 
     def g(self, r):
         return r["granted"], r.get("position")
@@ -129,19 +129,6 @@ class Resources(unittest.TestCase):
     def test_undeclared_names_are_exclusive(self):
         self.assertTrue(resources.acquire(self.A, "ios-device")["granted"])
         self.assertFalse(resources.acquire(self.B, "ios-device")["granted"])
-
-    def test_expiry_and_queue_lapse(self):
-        resources.acquire(self.A, "gpu", ttl_s=0.1)
-        time.sleep(0.2)
-        self.assertTrue(resources.acquire(self.B, "gpu")["granted"])
-        old = resources.QUEUE_TTL
-        try:
-            resources.QUEUE_TTL = 0.1
-            resources.acquire(self.C, "gpu")
-            time.sleep(0.2)
-            self.assertEqual(resources.status("gpu")[0]["queue"], [])
-        finally:
-            resources.QUEUE_TTL = old
 
     def test_release_all(self):
         resources.acquire(self.A, "gpu")

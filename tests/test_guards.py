@@ -41,7 +41,7 @@ class ResourceWait(unittest.TestCase):
         self.assertEqual(res_guard.held_by_others({"holders": []}, "x"), [])
 
     def test_a_held_resource_stops_another_session_and_says_how_to_queue(self):
-        filestate.save(resources.STORE, {})
+        support.clear_queue()
         self.assertEqual(res_guard.resource_wait("TSTG-B002", "python3 eval/run_eval.py"), "", "free: nothing to say")
         resources.acquire("TSTG-A001", "lan-llm", purpose="eval sweep")
         msg = res_guard.resource_wait("TSTG-B002", "python3 eval/run_eval.py")

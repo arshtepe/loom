@@ -95,7 +95,7 @@ class Dispatch(unittest.TestCase):
     def test_phase_lookups_wait_while_a_batch_job_holds_the_lan_box(self):
         from loom import resources
         entries = [{"script": "path_guard.py"}, {"script": "phase_recall.py", "args": ["pre"]}]
-        filestate.save(resources.STORE, {})
+        support.clear_queue()
         self.assertEqual(hook.skip_phase_recall(entries), entries)
         resources.acquire("TSTH-L001", "lan-llm", purpose="eval")
         self.assertEqual(hook.skip_phase_recall(entries), [{"script": "path_guard.py"}])
